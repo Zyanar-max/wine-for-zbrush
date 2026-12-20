@@ -94,11 +94,28 @@ def find_zbrush_bottles(root):
     return found
 
 
-def wine_running():
-    # Leftover services (explorer.exe, winedevice.exe...) without a wineserver are
-    # harmless orphans; only a live wineserver or ZBrush itself would rewrite the registry.
-    out = subprocess.run(['ps', '-eo', 'comm'], capture_output=True, text=True).stdout.split()
-    return any(c == 'wineserver' or c.lower() == 'zbrush.exe' for c in out)
+def bottle_processes(bdir):
+    """Wine processes of this bottle that would rewrite its registry: its wineserver or ZBrush itself.
+    Wine in other bottles, Steam/Proton, Lutris, ... doesn't matter, and neither do leftover
+    services (explorer.exe, winedevice.exe, ...) without a wineserver."""
+    want = ('WINEPREFIX=' + os.path.realpath(bdir)).encode()
+    found = []
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            env = open(f'/proc/{pid}/environ', 'rb').read().split(b'\0')
+            comm = open(f'/proc/{pid}/comm').read().strip()
+        except OSError:
+            continue
+        if comm != 'wineserver' and comm.lower() != 'zbrush.exe':
+            continue
+        for e in env:
+            if e.startswith(b'WINEPREFIX=') and \
+                    (b'WINEPREFIX=' + os.path.realpath(e[11:].decode(errors='replace').rstrip('/')).encode()) == want:
+                found.append((int(pid), comm))
+                break
+    return found
 
 
 def read_yaml_value(path, key):
@@ -471,8 +488,11 @@ def main():
         die(f'bottle "{bottle}" not found in {root}/bottles')
     say(f'Bottle: {bottle}  ({root})')
 
-    if wine_running():
-        die('a Windows program / Wine is still running. Close ZBrush and Bottles, then run this again.')
+    running = bottle_processes(os.path.join(root, 'bottles', bottle))
+    if running:
+        die('ZBrush or Wine is still running in this bottle (%s). Close ZBrush and run this again. '
+            'If nothing is open, a Bottles sandbox was left behind: close the Bottles window, or run '
+            'flatpak kill com.usebottles.bottles' % ', '.join('%s pid %d' % (c, p) for p, c in running))
 
     if a.uninstall:
         uninstall(root, bottle)
