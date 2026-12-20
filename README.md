@@ -15,6 +15,7 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
 | 5 | Decimation Master hangs at ~90% or crashes | Checks for Microsoft `vcomp140` and the DLL override |
 | 6 | *"ZBrush is not responding"* after 5 s while loading | Optional: GNOME waits 20 s instead |
 | 7 | ZBrush files (.ztl, .zpr, .zbp, .zmt, .zsc…) show a blank page and don't open | ZBrush's own file icons, and double-click opens them in ZBrush |
+| 8 | Message boxes (*"Save changes before closing?"*) look like Windows 95 | GNOME message boxes, centered on ZBrush |
 
 ## Requirements
 
@@ -85,7 +86,7 @@ A larger document means more pixels to redraw, so rotation gets a bit slower. If
 sh install.sh --uninstall
 ```
 
-This restores the old runner, the original `wintab32.dll` and Wine's file dialogs. The DLL overrides and the GNOME timeout are left as they are.
+This restores the old runner, the original `wintab32.dll`, Wine's file dialogs and Wine's message boxes. The DLL overrides and the GNOME timeout are left as they are.
 
 ## What it changes
 
@@ -94,6 +95,7 @@ This restores the old runner, the original `wintab32.dll` and Wine's file dialog
 - Copies the patched `wintab32.dll` into the bottle's `system32` (the original is kept as `wintab32.dll.orig`).
 - Installs `zbfiledlg.dll` and `zbfiledlg.py` into `system32` and registers them for the Windows *FileOpenDialog / FileSaveDialog* (`system.reg`; a backup is saved as `system.reg.bak-wine-for-zbrush`).
 - Sets `vcomp140`/`vcomp120`/`vcomp110`/`vcomp100` to `native,builtin` in `user.reg`.
+- Puts `comdlg32.dll` and `tbmsgbox.py` next to `ZBrush.exe`, sets `comdlg32` to `native,builtin` for ZBrush.exe only (`AppDefaults\ZBrush.exe\DllOverrides` in `user.reg`; a backup is saved as `user.reg.bak-wine-for-zbrush`) and takes `comdlg32` off the `KnownDLLs` list in `system.reg` (otherwise Wine always loads its own).
 - File types `application/x-zbrush-tool` (.ztl), `application/x-zbrush-project` (.zpr) and `application/x-zbrush-file` (.zbp, .zmt, .zsc and the other ZBrush types, the same ones ZBrush registers on Windows), with icons taken from ZBrush's own `ZData/*_extension_icons.ico` (in `~/.local/share/icons/hicolor`, plus your icon theme if it lives in `~/.local/share/icons`, e.g. Papirus). Also a hidden "ZBrush" handler (`wine-for-zbrush-open.desktop` + `~/.local/bin/wine-for-zbrush-open`) that opens double-clicked files in the bottle. If ZBrush is already running, the file is loaded into it, like on Windows. Bottles (Flatpak) runs every launch in its own sandbox with its own wineserver, so a second ZBrush can't see the first one, and the two break each other. The handler therefore starts the second ZBrush inside the running one's sandbox (`flatpak enter`); it hands the file over and exits. Files must be in a folder the bottle can see. If a file isn't, you get a notification (*"ZBrush can't see this file"*) instead of ZBrush's *"Unable to open"*. To give Bottles access to a folder, use Flatseal or e.g. `flatpak override --user --filesystem=xdg-desktop com.usebottles.bottles` (your Desktop folder only).
 
 ### The Wine bugs
@@ -109,6 +111,12 @@ This restores the old runner, the original `wintab32.dll` and Wine's file dialog
 Files in your home folder work too, even if the bottle has no access to your home folder: the portal grants access to that one file only.
 
 Source: `src/`. To build: `x86_64-w64-mingw32-gcc -O2 -s -shared -municode -o zbfiledlg.dll zbfiledlg.c zbfiledlg.def -lole32 -lshell32 -luuid -luser32 -static-libgcc`
+
+### Message boxes
+
+ZBrush asks its questions (*"Save changes before closing?"* ...) with the Windows message box, which Wine draws itself. A small `comdlg32.dll` next to `ZBrush.exe` is loaded with ZBrush (every other comdlg32 function goes on to Wine's own). It makes Wine's `MessageBoxA/W` show a GNOME (libadwaita) dialog with the same buttons instead (`tbmsgbox.py`), attached to and centered on ZBrush. Enter is the default button, Esc is Cancel, like on Windows. If the GNOME dialog can't be shown, you get Wine's message box as before. To turn it off, add `TBMSGBOX_DISABLE=1` to the bottle's environment variables in Bottles.
+
+ZBrush is packed and looks its Windows functions up at run time, so the DLL makes the start of Wine's `MessageBoxA/W/ExA/ExW` jump to its own function, only inside ZBrush. Source: `src/msgbox` (the same DLL as in [wine-for-marmoset-toolbag](https://github.com/Zyanar-max/wine-for-marmoset-toolbag)). To build: `x86_64-w64-mingw32-gcc -O2 -s -shared -municode -o comdlg32.dll comdlg32.c msgbox.c wmfix.c thunks.S comdlg32.def -lole32 -lshell32 -luuid -luser32 -static-libgcc`
 
 ## Tested on
 

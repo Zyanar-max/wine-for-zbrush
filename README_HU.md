@@ -15,6 +15,7 @@ Javítások ahhoz, hogy a **ZBrush** Linuxon, **Bottles**-ben rendesen működj�
 | 5 | A Decimation Master 90%-nál elakad vagy összeomlik | Ellenőrzi a Microsoft-féle `vcomp140`-et és a beállítást |
 | 6 | Betöltéskor 5 mp után: *„ZBrush is not responding”* | Opcionális: a GNOME 20 mp-et vár |
 | 7 | A ZBrush-fájlok (.ztl, .zpr, .zbp, .zmt, .zsc…) üres lapként látszanak, és nem nyílnak meg | A ZBrush saját fájlikonjai, és dupla kattintásra megnyílnak a ZBrushban |
+| 8 | Az üzenetablakok (*„Save changes before closing?”*) Windows 95-ösek | GNOME-os üzenetablakok, a ZBrush közepén |
 
 ## Ami kell hozzá
 
@@ -85,7 +86,7 @@ Nagyobb dokumentumnál több pixelt kell újrarajzolni, ezért a forgatás kicsi
 sh install.sh --uninstall
 ```
 
-Visszaállítja a régi runnert, az eredeti `wintab32.dll`-t és a Wine fájlablakát. A DLL-beállítások és a GNOME-várakozás maradnak.
+Visszaállítja a régi runnert, az eredeti `wintab32.dll`-t, a Wine fájlablakát és üzenetablakait. A DLL-beállítások és a GNOME-várakozás maradnak.
 
 ## Mit változtat
 
@@ -94,6 +95,7 @@ Visszaállítja a régi runnert, az eredeti `wintab32.dll`-t és a Wine fájlabl
 - A javított `wintab32.dll`-t bemásolja a bottle `system32` mappájába (az eredeti: `wintab32.dll.orig`).
 - A `zbfiledlg.dll`-t és a `zbfiledlg.py`-t a `system32`-be teszi, és beállítja őket a Windows fájlablakai (*FileOpenDialog / FileSaveDialog*) helyére (`system.reg`, mentés: `system.reg.bak-wine-for-zbrush`).
 - A `vcomp140`/`120`/`110`/`100` beállítását `native,builtin`-re teszi (`user.reg`).
+- A `comdlg32.dll`-t és a `tbmsgbox.py`-t a `ZBrush.exe` mellé teszi, a `comdlg32`-t csak a ZBrush.exe-nek `native,builtin`-re állítja (`AppDefaults\ZBrush.exe\DllOverrides` a `user.reg`-ben, mentés: `user.reg.bak-wine-for-zbrush`), és a `system.reg`-ben leveszi a `comdlg32`-t a `KnownDLLs` listáról (különben a Wine mindig a sajátját tölti be). Ettől a ZBrush kérdései (*„Save changes before closing?”* …) GNOME-os (libadwaita) ablakban jelennek meg, ugyanazokkal a gombokkal, a ZBrushhoz csatolva és középen. Ha a GNOME-os ablak nem tud megjelenni, a régi Wine-os jön. Kikapcsolás: a Bottlesben a bottle környezeti változóihoz add hozzá: `TBMSGBOX_DISABLE=1`.
 - Felveszi a ZBrush fájltípusait (.ztl, .zpr, valamint a .zbp, .zmt, .zsc és a többi, ugyanazok, amelyeket a ZBrush Windowson regisztrál) a ZBrush saját ikonjaival (`~/.local/share/icons/hicolor`, és ha az ikontémád a `~/.local/share/icons` alatt van, pl. a Papirus, akkor abba is). Létrehoz egy rejtett „ZBrush” kezelőt is (`wine-for-zbrush-open.desktop` + `~/.local/bin/wine-for-zbrush-open`), ami dupla kattintásra megnyitja a fájlt a bottle-ben. Ha a ZBrush már fut, a fájl abba töltődik be, ahogy Windowson. A Bottles (Flatpak) minden indítást külön dobozban, saját Wine-szerverrel futtat, ezért egy második ZBrush nem látja az elsőt, és összeakadnak. Ezért a kezelő a futó ZBrush dobozában indítja a másodikat (`flatpak enter`), az átadja a fájlt, majd kilép. A fájlnak olyan mappában kell lennie, amit a bottle lát. Ha nem ilyenben van, a ZBrush *„Unable to open”* hibája helyett értesítést kapsz (*„ZBrush can't see this file”*). Hogy a Bottles lásson egy mappát, használd a Flatsealt, vagy pl. `flatpak override --user --filesystem=xdg-desktop com.usebottles.bottles` (csak az Asztal mappa).
 
 A hibák részletes leírása angolul a `README.md`-ben van.
