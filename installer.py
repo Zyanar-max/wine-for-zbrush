@@ -8,10 +8,11 @@
   5. Decimation Master: checks the native vcomp140 setup
   6. Optional: GNOME "not responding" warning after 20 s instead of 5 s
   7. ZBrush file icons (.ztl, .zpr, .zbp, .zmt...) and double-click to open in ZBrush
+  8. GNOME message boxes ("Save changes before closing?" ...) instead of Wine's
 
 Usage: sh install.sh [--bottle NAME] [--uninstall] [--yes]
 """
-import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, zlib
+import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time, zlib
 
 BASE_RUNNER = 'soda-11.0-10'
 FIX_RUNNER = 'soda-11.0-10-zbrush'
@@ -375,6 +376,106 @@ def uninstall_desktop():
 
 # ---- install / uninstall --------------------------------------------------
 
+# ---- 8: GNOME message boxes ----------------------------------------------------------
+
+MSGBOX_FILES = ('comdlg32.dll', 'tbmsgbox.py')       # next to ZBrush.exe
+KNOWN_DLLS = 'System\\\\ControlSet001\\\\Control\\\\Session Manager\\\\KnownDLLs'
+OVERRIDE_KEY = 'Software\\\\Wine\\\\AppDefaults\\\\ZBrush.exe\\\\DllOverrides'
+
+
+def reg_section(text, key):
+    m = re.search(r'^\[' + re.escape(key) + r'\][^\n]*\n', text, re.M | re.I)
+    if not m:
+        return None
+    end = text.find('\n\n', m.end())
+    return m.end(), (len(text) if end < 0 else end + 1)
+
+
+def reg_get(text, key, name):
+    s = reg_section(text, key)
+    if not s:
+        return None
+    m = re.search('^' + re.escape('"%s"' % name) + '=(.*)$', text[s[0]:s[1]], re.M | re.I)
+    return m.group(1) if m else None
+
+
+def reg_set(text, key, name, value):
+    """value: raw text like '"native,builtin"'; None deletes the value."""
+    lhs = '"%s"' % name
+    s = reg_section(text, key)
+    if not s:
+        return text if value is None else text.rstrip('\n') + f'\n\n[{key}] {int(time.time())}\n{lhs}={value}\n'
+    a, b = s
+    body = text[a:b]
+    pat = re.compile('^' + re.escape(lhs) + '=.*\n', re.M | re.I)
+    if value is None:
+        body = pat.sub('', body, 1)
+    elif pat.search(body):
+        body = pat.sub(lambda _: f'{lhs}={value}\n', body, 1)
+    else:
+        body += f'{lhs}={value}\n'
+    return text[:a] + body + text[b:]
+
+
+def zbrush_dir(bdir):
+    pf = os.path.join(bdir, 'drive_c', 'Program Files')
+    for d in sorted(os.listdir(pf)) if os.path.isdir(pf) else ():
+        if os.path.isfile(os.path.join(pf, d, 'ZBrush.exe')):
+            return os.path.join(pf, d)
+    return None
+
+
+def edit_reg(path, changes, state):
+    """changes: [(key, name, raw value or None)]; remembers the old values in state."""
+    text = open(path, encoding='utf-8', errors='surrogateescape').read()
+    for key, name, value in changes:
+        cur = reg_get(text, key, name)
+        if cur != value:
+            state.setdefault('%s|%s|%s' % (os.path.basename(path), key, name), cur)
+            text = reg_set(text, key, name, value)
+    open(path, 'w', encoding='utf-8', errors='surrogateescape').write(text)
+
+
+def install_msgbox(bdir, state):
+    zdir = zbrush_dir(bdir)
+    if not zdir:
+        warn('ZBrush.exe not found, skipped.')
+        return
+    for f in MSGBOX_FILES:
+        dst = os.path.join(zdir, f)
+        tmp = dst + '.new'
+        shutil.copy2(os.path.join(HERE, 'files', f), tmp)
+        os.replace(tmp, dst)
+    old = state.setdefault('msgbox', {'dir': zdir, 'old': {}})
+    old['dir'] = zdir
+    user_reg = os.path.join(bdir, 'user.reg')
+    if not os.path.exists(user_reg + '.bak-wine-for-zbrush'):
+        shutil.copy2(user_reg, user_reg + '.bak-wine-for-zbrush')
+    # comdlg32 is a "known DLL", always loaded from system32; ZBrush's own copy needs it off that list
+    edit_reg(os.path.join(bdir, 'system.reg'), [(KNOWN_DLLS, 'comdlg32', None)], old['old'])
+    edit_reg(user_reg, [(OVERRIDE_KEY, 'comdlg32', '"native,builtin"')], old['old'])
+    ok('ZBrush\'s message boxes are GNOME dialogs now, centered on ZBrush')
+
+
+def uninstall_msgbox(bdir, state):
+    st = state.get('msgbox')
+    if not st:
+        return
+    for f in MSGBOX_FILES:
+        p = os.path.join(st.get('dir', ''), f)
+        if os.path.exists(p):
+            os.unlink(p)
+    texts = {}
+    for k, v in st.get('old', {}).items():
+        fname, key, name = k.split('|', 2)
+        path = os.path.join(bdir, fname)
+        texts.setdefault(path, open(path, encoding='utf-8', errors='surrogateescape').read())
+        texts[path] = reg_set(texts[path], key, name, v)
+    for path, t in texts.items():
+        open(path, 'w', encoding='utf-8', errors='surrogateescape').write(t)
+    ok('Wine message boxes restored')
+
+
 def install(root, bottle):
     bdir = os.path.join(root, 'bottles', bottle)
     yml = os.path.join(bdir, 'bottle.yml')
@@ -433,6 +534,9 @@ def install(root, bottle):
     say('\n7. File icons and double-click')
     install_desktop(root, bottle, bdir)
 
+    say('\n8. GNOME message boxes')
+    install_msgbox(bdir, state)
+
     json.dump(state, open(state_path, 'w'), indent=1)
     say('\nDone. Start ZBrush from Bottles as usual.')
     say('Do not change the bottle\'s runner in Bottles, or fixes 1-3 are lost (run this script again).')
@@ -446,8 +550,11 @@ def uninstall(root, bottle):
     state = json.load(open(state_path)) if os.path.exists(state_path) else {}
 
     if read_yaml_value(yml, 'Runner') == FIX_RUNNER:
-        set_yaml_value(yml, 'Runner', state.get('runner') or BASE_RUNNER)
-        ok('runner restored to ' + (state.get('runner') or BASE_RUNNER))
+        back = state.get('runner') or BASE_RUNNER
+        if back == FIX_RUNNER or not os.path.isdir(os.path.join(root, 'runners', back)):
+            back = BASE_RUNNER            # the old runner is gone (or was ours): use the plain one
+        set_yaml_value(yml, 'Runner', back)
+        ok('runner restored to ' + back)
     wt = os.path.join(sys32, 'wintab32.dll')
     if os.path.exists(wt + '.orig'):
         shutil.move(wt + '.orig', wt)
@@ -458,6 +565,7 @@ def uninstall(root, bottle):
         if os.path.exists(p):
             os.unlink(p)
     ok('Wine file dialogs restored')
+    uninstall_msgbox(bdir, state)
     uninstall_desktop()
     if os.path.exists(state_path):
         os.unlink(state_path)

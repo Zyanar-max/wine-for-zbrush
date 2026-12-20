@@ -1,0 +1,30 @@
+LIBRARY comdlg32.dll
+EXPORTS
+ ChooseColorA=fwd_ChooseColorA
+ ChooseColorW=fwd_ChooseColorW
+ ChooseFontA=fwd_ChooseFontA
+ ChooseFontW=fwd_ChooseFontW
+ DllGetClassObject=fwd_DllGetClassObject PRIVATE
+ DllRegisterServer=fwd_DllRegisterServer PRIVATE
+ DllUnregisterServer=fwd_DllUnregisterServer PRIVATE
+ FindTextA=fwd_FindTextA
+ FindTextW=fwd_FindTextW
+ GetFileTitleA=fwd_GetFileTitleA
+ GetFileTitleW=fwd_GetFileTitleW
+ GetOpenFileNameA=fwd_GetOpenFileNameA
+ GetSaveFileNameA=fwd_GetSaveFileNameA
+ LoadAlterBitmap=fwd_LoadAlterBitmap
+ PageSetupDlgA=fwd_PageSetupDlgA
+ PageSetupDlgW=fwd_PageSetupDlgW
+ PrintDlgA=fwd_PrintDlgA
+ PrintDlgExA=fwd_PrintDlgExA
+ PrintDlgExW=fwd_PrintDlgExW
+ PrintDlgW=fwd_PrintDlgW
+ ReplaceTextA=fwd_ReplaceTextA
+ ReplaceTextW=fwd_ReplaceTextW
+ WantArrows=fwd_WantArrows
+ dwLBSubclass=fwd_dwLBSubclass
+ dwOKSubclass=fwd_dwOKSubclass
+ GetOpenFileNameW
+ GetSaveFileNameW
+ CommDlgExtendedError
