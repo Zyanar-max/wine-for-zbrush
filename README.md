@@ -16,6 +16,7 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
 | 6 | *"ZBrush is not responding"* after 5 s while loading | Optional: GNOME waits 20 s instead |
 | 7 | ZBrush files (.ztl, .zpr, .zbp, .zmt, .zsc…) show a blank page and don't open | ZBrush's own file icons, and double-click opens them in ZBrush |
 | 8 | Message boxes (*"Save changes before closing?"*) look like Windows 95 | GNOME message boxes, centered on ZBrush |
+| 9 | No menu entry, and a running ZBrush shows the Bottles icon in the dock | Menu entry with ZBrush's icon (if you already have one, it's kept and only routed through the launcher), only one ZBrush at a time, and ZBrush's own icon in the dock |
 
 ## Requirements
 
@@ -32,7 +33,7 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
    sh install.sh
    ```
    The script finds the bottle that has `ZBrush.exe` in it. If you have more than one, use `sh install.sh --bottle NAME`.
-3. Start ZBrush from Bottles.
+3. Start ZBrush from the menu or the dock.
 
 **Don't change the bottle's runner in Bottles afterwards.** If you do, fixes 1–3 are lost; just run the script again.
 
@@ -42,11 +43,7 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
 
 If you start a second ZBrush while one is already running, Bottles freezes. Bottles (Flatpak) runs every launch in its own sandbox, and the two break each other. The handler prevents this: `~/.local/bin/wine-for-zbrush-open` with no file starts ZBrush, but if ZBrush is already running, or still starting, you only get a notification.
 
-To use it from the dock or the app menu, point your ZBrush menu entry (`.desktop` file, e.g. in `~/.local/share/applications`) to it:
-
-```
-Exec=/home/YOU/.local/bin/wine-for-zbrush-open
-```
+The installer routes your ZBrush menu entries (`.desktop` files in `~/.local/share/applications` that start ZBrush from this bottle) through it, or creates a "ZBrush" menu entry if you have none. So starting ZBrush from the app menu or the dock is protected.
 
 Before it starts the program, the launcher also closes a dead Bottles sandbox of the same bottle, if one was left behind: Wine's services (services.exe, winedevice.exe, ...) still running without a wineserver. Otherwise the next start can hang without a window. It never closes a sandbox that still has a wineserver, a program or the Bottles window in it.
 
@@ -86,7 +83,7 @@ A larger document means more pixels to redraw, so rotation gets a bit slower. If
 sh install.sh --uninstall
 ```
 
-This restores the old runner, the original `wintab32.dll`, Wine's file dialogs and Wine's message boxes. The DLL overrides and the GNOME timeout are left as they are.
+This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, Wine's message boxes and your menu entries. The DLL overrides and the GNOME timeout are left as they are.
 
 ## What it changes
 
@@ -97,6 +94,8 @@ This restores the old runner, the original `wintab32.dll`, Wine's file dialogs a
 - Sets `vcomp140`/`vcomp120`/`vcomp110`/`vcomp100` to `native,builtin` in `user.reg`.
 - Puts `comdlg32.dll` and `tbmsgbox.py` next to `ZBrush.exe`, sets `comdlg32` to `native,builtin` for ZBrush.exe only (`AppDefaults\ZBrush.exe\DllOverrides` in `user.reg`; a backup is saved as `user.reg.bak-wine-for-zbrush`) and takes `comdlg32` off the `KnownDLLs` list in `system.reg` (otherwise Wine always loads its own).
 - File types `application/x-zbrush-tool` (.ztl), `application/x-zbrush-project` (.zpr) and `application/x-zbrush-file` (.zbp, .zmt, .zsc and the other ZBrush types, the same ones ZBrush registers on Windows), with icons taken from ZBrush's own `ZData/*_extension_icons.ico` (in `~/.local/share/icons/hicolor`, plus your icon theme if it lives in `~/.local/share/icons`, e.g. Papirus). Also a hidden "ZBrush" handler (`wine-for-zbrush-open.desktop` + `~/.local/bin/wine-for-zbrush-open`) that opens double-clicked files in the bottle. If ZBrush is already running, the file is loaded into it, like on Windows. Bottles (Flatpak) runs every launch in its own sandbox with its own wineserver, so a second ZBrush can't see the first one, and the two break each other. The handler therefore starts the second ZBrush inside the running one's sandbox (`flatpak enter`); it hands the file over and exits. Files must be in a folder the bottle can see. If a file isn't, you get a notification (*"ZBrush can't see this file"*) instead of ZBrush's *"Unable to open"*. To give Bottles access to a folder, use Flatseal or e.g. `flatpak override --user --filesystem=xdg-desktop com.usebottles.bottles` (your Desktop folder only).
+- Menu entries that start ZBrush from this bottle get `Exec=` pointing to `~/.local/bin/wine-for-zbrush-open` (a backup is saved next to them as `*.bak-wine-for-zbrush`), so a second ZBrush can't be started by accident. If there's none: a "ZBrush" menu entry (`wine-for-zbrush.desktop`).
+- Own icon in the dock: GNOME shows a window from the Bottles Flatpak with a menu entry's icon only if the entry's file name starts with `com.usebottles.bottles.`; otherwise you see the Bottles icon. So the menu entries get that prefix (`com.usebottles.bottles.<old name>.desktop`; a pinned dock icon stays pinned, and the uninstall gives the old names back) and a `StartupWMClass=` line with the window's class. Proton-based runners like soda give every window the same class, `steam_proton`, so the bottle gets the environment variable `SteamAppId=zbrush` (in `bottle.yml`) and ZBrush's windows become `steam_app_zbrush`.
 
 ### The Wine bugs
 
