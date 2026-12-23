@@ -9,6 +9,7 @@
   6. Optional: GNOME "not responding" warning after 20 s instead of 5 s
   7. ZBrush file icons (.ztl, .zpr, .zbp, .zmt...) and double-click to open in ZBrush
   8. GNOME message boxes ("Save changes before closing?" ...) instead of Wine's
+  9. Menu entry with ZBrush's icon, never a second ZBrush, ZBrush's own icon in the dock (not Bottles')
 
 Usage: sh install.sh [--bottle NAME] [--uninstall] [--yes]
 """
@@ -18,6 +19,7 @@ BASE_RUNNER = 'soda-11.0-10'
 FIX_RUNNER = 'soda-11.0-10-zbrush'
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = '.wine-for-zbrush.json'
+TAG = 'wine-for-zbrush'
 
 # (file in runner, offset, original bytes, patched bytes)
 PATCHES = [
@@ -347,7 +349,7 @@ def install_desktop(root, bottle, bdir):
     with open(os.path.join(apps, 'wine-for-zbrush-open.desktop'), 'w') as f:
         f.write('[Desktop Entry]\nType=Application\nName=ZBrush\n'
                 f'Comment=Open in ZBrush ({bottle} bottle)\nExec={launcher} %f\n'
-                'Icon=wine-for-zbrush\nNoDisplay=true\nStartupWMClass=steam_proton\n'
+                'Icon=wine-for-zbrush\nNoDisplay=true\n'
                 'MimeType=' + ''.join(m + ';' for m in OPENABLE) + '\n')
     subprocess.run(['update-desktop-database', apps], capture_output=True)
     subprocess.run(['xdg-mime', 'default', 'wine-for-zbrush-open.desktop'] + OPENABLE,
@@ -372,6 +374,191 @@ def uninstall_desktop():
     subprocess.run(['update-mime-database', os.path.join(DATA, 'mime')], capture_output=True)
     subprocess.run(['update-desktop-database', os.path.join(DATA, 'applications')], capture_output=True)
     ok('file icons and double-click handler removed')
+
+
+# ---- own icon in the dock ------------------------------------------------------------
+# GNOME shows a window under a menu entry's icon only if the entry's StartupWMClass is the window's
+# class and, for a window from the Bottles Flatpak sandbox, only if the entry's file name starts with
+# "com.usebottles.bottles." - otherwise the window counts as Bottles itself, with Bottles' icon.
+# The class: Proton-based runners (soda, GE, ...) call every window "steam_proton", or
+# "steam_app_<SteamAppId>" when that variable is set; plain Wine uses the exe name in lower case.
+
+FLATPAK_ID = 'com.usebottles.bottles'
+DOCK_WINEX11 = ('lib/wine/x86_64-unix/winex11.so', 'lib64/wine/x86_64-unix/winex11.so',
+           'files/lib/wine/x86_64-unix/winex11.so', 'files/lib64/wine/x86_64-unix/winex11.so')
+
+
+def proton_style(root, yml):
+    runner = os.path.join(root, 'runners', read_yaml_value(yml, 'Runner') or '-')
+    for f in DOCK_WINEX11:
+        try:
+            with open(os.path.join(runner, f), 'rb') as fh:
+                return b'steam_app_%s' in fh.read()
+        except OSError:
+            pass
+    return False
+
+
+def _env_block(text):
+    return re.search(r'^Environment_Variables:[ \t]*\n((?:[ \t]+\S.*\n)*)', text, re.M)
+
+
+def get_env_var(yml, key):
+    m = _env_block(open(yml, encoding='utf-8').read())
+    k = m and re.search(r'^[ \t]+%s:[ \t]*(.*)$' % re.escape(key), m.group(1), re.M)
+    return k.group(1).strip().strip('\'"') if k else None
+
+
+def set_env_var(yml, key, value):
+    """Sets (or with None removes) one of the bottle's environment variables in bottle.yml."""
+    text = open(yml, encoding='utf-8').read()
+    text = re.sub(r'^Environment_Variables:[ \t]*\{\}[ \t]*$', 'Environment_Variables:', text, count=1,
+                  flags=re.M)
+    m = _env_block(text)
+    if not m:
+        return False
+    block = re.sub(r'^[ \t]+%s:.*\n' % re.escape(key), '', m.group(1), flags=re.M)
+    if value is not None:
+        block += f'    {key}: {value}\n'
+    text = text[:m.start()] + 'Environment_Variables:' + ('\n' if block else ' {}\n') + block + text[m.end():]
+    open(yml, 'w', encoding='utf-8').write(text)
+    return True
+
+
+def window_class(root, yml, exe, app_id, state):
+    """Class of the program's windows; on a Proton-based runner it gets its own (SteamAppId)."""
+    if not proton_style(root, yml):
+        return os.path.basename(exe).lower()
+    cur = get_env_var(yml, 'SteamAppId')
+    if cur:
+        return 'steam_app_' + cur
+    if set_env_var(yml, 'SteamAppId', app_id):
+        state['steam_app_id'] = app_id
+        return 'steam_app_' + app_id
+    return 'steam_proton'
+
+
+def rename_favorite(old, new):
+    """Keeps a pinned dock icon when its menu entry gets a new file name."""
+    try:
+        r = subprocess.run(['gsettings', 'get', 'org.gnome.shell', 'favorite-apps'],
+                           capture_output=True, text=True)
+    except FileNotFoundError:
+        return
+    favs = re.findall(r"'([^']*)'", r.stdout) if r.returncode == 0 else []
+    if old not in favs:
+        return
+    out = []
+    for f in favs:
+        f = new if f == old else f
+        if f not in out:
+            out.append(f)
+    subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'favorite-apps',
+                    '[' + ', '.join("'%s'" % f for f in out) + ']'], capture_output=True)
+
+
+def apply_dock(root, yml, exe, app_id, entries, state):
+    """Gives the program its own icon in the dock instead of Bottles'. Returns the window class."""
+    wm_class = window_class(root, yml, exe, app_id, state)
+    flatpak = '/.var/app/%s/' % FLATPAK_ID in root
+    renamed = state.setdefault('renamed', {})
+    for p in entries:
+        text = open(p, encoding='utf-8').read()
+        if re.search(r'^StartupWMClass=', text, re.M):
+            text = re.sub(r'^StartupWMClass=.*$', lambda _: 'StartupWMClass=' + wm_class, text, count=1,
+                          flags=re.M)
+        else:
+            text = re.sub(r'^(Exec=.*)$', lambda m: m.group(1) + '\nStartupWMClass=' + wm_class, text,
+                          count=1, flags=re.M)
+        d, f = os.path.split(p)
+        new = os.path.join(d, FLATPAK_ID + '.' + f) if flatpak and not f.startswith(FLATPAK_ID + '.') else p
+        open(new, 'w', encoding='utf-8').write(text)
+        if new != p:
+            os.unlink(p)
+            renamed[p] = new
+            rename_favorite(f, os.path.basename(new))
+    subprocess.run(['update-desktop-database', os.path.join(DATA, 'applications')], capture_output=True)
+    return wm_class
+
+
+def undo_dock_names(state):
+    """Gives renamed menu entries their old file names back (before a re-install and on uninstall)."""
+    for old, new in state.pop('renamed', {}).items():
+        if os.path.exists(new):
+            os.replace(new, old)
+            rename_favorite(os.path.basename(new), os.path.basename(old))
+
+
+def remove_dock(yml, state):
+    undo_dock_names(state)
+    app_id = state.pop('steam_app_id', None)
+    if app_id and get_env_var(yml, 'SteamAppId') == app_id:
+        set_env_var(yml, 'SteamAppId', None)
+
+
+# ---- 9: menu entry ---------------------------------------------------------------------
+
+def menu_entries(bottle, program):
+    """Existing .desktop files (yours or Bottles') that start ZBrush from this bottle."""
+    apps = os.path.join(DATA, 'applications')
+    launcher = os.path.expanduser('~/.local/bin/wine-for-zbrush-open')
+    found = []
+    for f in sorted(os.listdir(apps)) if os.path.isdir(apps) else ():
+        p = os.path.join(apps, f)
+        if not f.endswith('.desktop') or f.startswith(TAG) or not os.path.isfile(p):
+            continue
+        m = re.search(r'^Exec=(.*)$', open(p, encoding='utf-8', errors='replace').read(), re.M)
+        if not m:
+            continue
+        ex = m.group(1).strip()
+        if (re.search(r'(-b|--bottle)\s+["\']?%s["\']?(\s|$)' % re.escape(bottle), ex) and
+                re.search(r'(-p|--program)\s+["\']?%s["\']?(\s|$)' % re.escape(program), ex)) or ex == launcher:
+            found.append(p)
+    return found
+
+
+def install_menu(bottle, bdir, state):
+    """Routes your menu entries for ZBrush through the launcher, or creates one. Returns the entries."""
+    program = find_program(os.path.join(bdir, 'bottle.yml'))
+    launcher = os.path.expanduser('~/.local/bin/wine-for-zbrush-open')
+    if not program or not os.path.exists(launcher):
+        warn('skipped (needs the launcher from step 7)')
+        return []
+    apps = os.path.join(DATA, 'applications')
+    own = os.path.join(apps, TAG + '.desktop')
+    existing = menu_entries(bottle, program)
+    for p in existing:
+        if not os.path.exists(p + '.bak-' + TAG):
+            shutil.copy2(p, p + '.bak-' + TAG)
+        state.setdefault('menu', [])
+        if p not in state['menu']:
+            state['menu'].append(p)
+        text = open(p, encoding='utf-8').read()
+        text = re.sub(r'^Exec=.*$', lambda _: 'Exec=' + launcher, text, count=1, flags=re.M)
+        open(p, 'w', encoding='utf-8').write(text)
+        ok('menu entry %s now starts ZBrush through the launcher' % os.path.basename(p))
+    if existing:
+        if os.path.exists(own):
+            os.unlink(own)
+        return existing
+    icon = 'wine-for-zbrush' if glob.glob(os.path.join(DATA, 'icons', 'hicolor', '*', 'apps',
+                                                        'wine-for-zbrush.png')) else 'applications-graphics'
+    with open(own, 'w') as f:
+        f.write('[Desktop Entry]\nType=Application\nName=ZBrush\n'
+                f'Comment=ZBrush ({bottle} bottle)\nExec={launcher}\n'
+                f'Icon={icon}\nCategories=Graphics;3DGraphics;\nStartupNotify=true\n')
+    ok('menu entry "ZBrush" created (with ZBrush\'s own icon)')
+    return [own]
+
+
+def uninstall_menu(state):
+    for p in state.get('menu', []):
+        if os.path.exists(p + '.bak-' + TAG):
+            shutil.move(p + '.bak-' + TAG, p)
+            ok('menu entry %s restored' % os.path.basename(p))
+    own = os.path.join(DATA, 'applications', TAG + '.desktop')
+    if os.path.exists(own):
+        os.unlink(own)
 
 
 # ---- install / uninstall --------------------------------------------------
@@ -482,6 +669,7 @@ def install(root, bottle):
     sys32 = os.path.join(bdir, 'drive_c', 'windows', 'system32')
     state_path = os.path.join(bdir, STATE)
     state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    undo_dock_names(state)              # step 9 renames the menu entries again
 
     say('\n1-3. Pen pressure + tearing (patched Wine runner)')
     runner = build_runner(root)
@@ -537,8 +725,15 @@ def install(root, bottle):
     say('\n8. GNOME message boxes')
     install_msgbox(bdir, state)
 
+    say('\n9. Menu entry, only one ZBrush at a time, own icon in the dock')
+    entries = install_menu(bottle, bdir, state)
+    if entries:
+        wm_class = apply_dock(root, yml, 'ZBrush.exe', 'zbrush', entries, state)
+        ok('a second ZBrush can\'t be started by accident (you get a notification instead)')
+        ok(f'a running ZBrush shows its own icon, not Bottles\' (window class {wm_class})')
+
     json.dump(state, open(state_path, 'w'), indent=1)
-    say('\nDone. Start ZBrush from Bottles as usual.')
+    say('\nDone. Start ZBrush from the menu or the dock.')
     say('Do not change the bottle\'s runner in Bottles, or fixes 1-3 are lost (run this script again).')
 
 
@@ -566,6 +761,8 @@ def uninstall(root, bottle):
             os.unlink(p)
     ok('Wine file dialogs restored')
     uninstall_msgbox(bdir, state)
+    remove_dock(yml, state)
+    uninstall_menu(state)
     uninstall_desktop()
     if os.path.exists(state_path):
         os.unlink(state_path)
