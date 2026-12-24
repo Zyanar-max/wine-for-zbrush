@@ -106,7 +106,7 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | | Verzió |
 |---|---|
 | ZBrush | 2023.2 (örökös licenc) |
-| Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
+| Bottles | 67.12 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | soda-11.0-10 (Wine 11.0) → javított másolat: `soda-11.0-10-zbrush` |
 | Bottle | Application környezet, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1, sync: fsync |
 | Rendszer | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) és 9.9 (kernel 5.14.0-741.37.1) |
