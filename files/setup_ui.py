@@ -222,7 +222,7 @@ class Window(Adw.ApplicationWindow):
             img.update_property([Gtk.AccessibleProperty.LABEL], [name])
             self.logos.append(img)
 
-    def do_checks(self, items, bottles, ready, folders):
+    def do_checks(self, items, bottles, ready, removable, folders):
         self.busy = False
         self.folders.set_visible(folders['show'])
         if not self.folders_known:              # later checks don't undo what the user chose
@@ -278,7 +278,7 @@ class Window(Adw.ApplicationWindow):
                 rm = Gtk.Button(icon_name='user-trash-symbolic', valign=Gtk.Align.CENTER,
                                 tooltip_text=T('Remove the fixes', 'Javítások eltávolítása'))
                 rm.add_css_class('flat')
-                rm.set_sensitive(ready)
+                rm.set_sensitive(removable)
                 rm.connect('clicked', lambda _b, n=b['name']: self.confirm_uninstall(n))
                 row.add_suffix(rm)
             go = Gtk.Button(label=T('Repair', 'Javítás') if b['fixed'] else T('Apply fixes', 'Javítások telepítése'),
