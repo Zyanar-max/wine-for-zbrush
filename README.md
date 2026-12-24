@@ -2,13 +2,15 @@
 
 **English** | [Magyar](README_HU.md)
 
-Run **ZBrush** on Linux, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
+Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), on X11, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
 
 **[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
 
 [![Video: ZBrush on Linux, the setup from scratch](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
 
 **[▶ Watch the setup from scratch on YouTube (3 minutes)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
+
+> **Supported systems: X11 only, RHEL 9 family only.** This package is made for Red Hat Enterprise Linux 9 and its compatible rebuilds, with a GNOME on **X11** session (at login, click the gear and choose the X11 / Xorg session). It was tested on Rocky Linux 9. **Wayland isn't supported**, not even through XWayland, and other distros aren't targeted for now. Ubuntu LTS may come later.
 
 > **I made this for my own setup and I'm sharing it as is. There's no support, so please don't contact me about it.** If it doesn't work on your system, the trash button in the setup window (or `sh install.sh --uninstall`) removes the fixes again. Use it at your own risk.
 >
@@ -26,7 +28,7 @@ Run **ZBrush** on Linux, set up with a few clicks. A setup window installs every
 | 8 | Message boxes (*"Save changes before closing?"*) look like Windows 95 | GNOME message boxes, centered on ZBrush |
 | 9 | No menu entry, and a running ZBrush shows the Bottles icon in the dock | Menu entry with ZBrush's icon (if you already have one, it's kept and only routed through the launcher), only one ZBrush at a time, and ZBrush's own icon in the dock |
 | 10 | ZBrush's files (ZBrushes, ZProjects, ZStartup…) are buried deep in a hidden folder | A **ZBrush** link in `~/Applications` that opens ZBrush's program folder |
-| 11 | *"failed to set protection"* when a program starts (SELinux, e.g. Fedora, Rocky, RHEL) | Checks the SELinux setting; the setup window can fix it with a button, `install.sh` tells you the command |
+| 11 | *"failed to set protection"* when a program starts (SELinux, on by default on RHEL and Rocky) | Checks the SELinux setting; the setup window can fix it with a button, `install.sh` tells you the command |
 | 12 | New bottles use Wine's slower default synchronization | Turns on **fsync** if the kernel supports it (Linux 5.16+, Rocky/RHEL 9). Only the default is changed, your own choice is kept |
 
 ## Install: the setup window
@@ -55,8 +57,8 @@ If you already have ZBrush in Bottles, or prefer a terminal, `install.sh` applie
 - [Bottles](https://usebottles.com) (Flatpak or native)
 - Runner **soda-11.0-10** installed in Bottles (*Preferences → Runners*)
 - ZBrush installed in a bottle (tested: ZBrush 2023.2)
-- An X11 desktop or XWayland. Tested on Rocky Linux 9.8 and 9.9 with GNOME on X11.
-- **With SELinux (Fedora, Rocky, RHEL):** if Wine doesn't start, or you get *"failed to set protection"*, run this once in a terminal, before installing ZBrush: `sudo setsebool -P selinuxuser_execmod 1`. It lets your programs modify their own loaded code, which Wine needs; SELinux stays on. Undo: the same with `0`.
+- RHEL 9 or a compatible system (Rocky Linux, AlmaLinux) with an **X11** session. Wayland / XWayland isn't supported. Tested on Rocky Linux 9.8 and 9.9 with GNOME on X11.
+- **SELinux (on by default on RHEL and Rocky):** if Wine doesn't start, or you get *"failed to set protection"*, run this once in a terminal, before installing ZBrush: `sudo setsebool -P selinuxuser_execmod 1`. It lets your programs modify their own loaded code, which Wine needs; SELinux stays on. Undo: the same with `0`.
 
 ### Run it
 
@@ -183,7 +185,7 @@ ZBrush is packed and looks its Windows functions up at run time, so the DLL make
 | Installed with | `install.sh` | the setup window, from scratch |
 | What was tested | daily work in ZBrush | the setup from scratch, and that ZBrush starts and asks for its license |
 
-**Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. Wayland (XWayland), KDE and other distros haven't been tested either. In the setup window, installing Flatpak (it was already there on both computers) and installing Bottles for *Everyone* haven't been tried on a real system yet.
+**Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. RHEL itself, AlmaLinux and KDE haven't been tested either. Wayland (XWayland) and other distros aren't supported; Ubuntu LTS may come later. In the setup window, installing Flatpak (it was already there on both computers) and installing Bottles for *Everyone* haven't been tried on a real system yet.
 
 ## Credits
 
@@ -196,6 +198,7 @@ The penguin in the setup window is Tux, by Larry Ewing (lewing@isc.tamu.edu) and
 
 ## Known limitations
 
+- X11 only, and made for the RHEL 9 family (see the top of this page).
 - The open dialog starts in *Recent* instead of the last folder (the GNOME portal on older systems ignores the start folder).
 - The patches only work with **soda-11.0-10**. Other runners are refused (the script checks).
 - Only one ZBrush at a time, and only if you start it through the handler (see *Start ZBrush only once*).
