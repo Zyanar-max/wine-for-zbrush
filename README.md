@@ -1,10 +1,12 @@
 # Wine for ZBrush
 
-Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle, run one script, and you're done.
+Run **ZBrush** on Linux, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
 
-> **I made this for my own setup and I'm sharing it as is. There's no support, so please don't contact me about it.** If it doesn't work on your system, `sh install.sh --uninstall` puts everything back. Use it at your own risk.
+**[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
+
+> **I made this for my own setup and I'm sharing it as is. There's no support, so please don't contact me about it.** If it doesn't work on your system, the trash button in the setup window (or `sh install.sh --uninstall`) removes the fixes again. Use it at your own risk.
 >
-> Vibe-coded with [Claude](https://claude.com/claude-code) (Claude Code): the Wine bugs were tracked down and patched, and the file dialog and installer were written in conversation with Claude.
+> Vibe-coded with [Claude](https://claude.com/claude-code) (Claude Code): the Wine bugs were tracked down and patched, and the file dialog, the installer and the setup window were written in conversation with Claude.
 
 | # | Problem | Fix |
 |---|---------|-----|
@@ -13,19 +15,44 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
 | 3 | Tearing near the top of the canvas while rotating | Wine patch (winex11) |
 | 4 | Ugly Windows-style Open/Import/Save/Export windows | Uses your desktop's own file chooser (GNOME/KDE) |
 | 5 | Decimation Master hangs at ~90% or crashes | Checks for Microsoft `vcomp140` and the DLL override |
-| 6 | *"ZBrush is not responding"* after 5 s while loading | Optional: GNOME waits 20 s instead |
-| 7 | ZBrush files (.ztl, .zpr, .zbp, .zmt, .zsc…) show a blank page and don't open | ZBrush's own file icons, and double-click opens them in ZBrush |
+| 6 | *"ZBrush is not responding"* after 5 s while loading | GNOME waits 20 s instead, for all programs (on by default in the setup window, can be switched off) |
+| 7 | ZBrush files (.ztl, .zpr, .zbp, .zmt, .zsc…) show a blank page and don't open | ZBrush's own file icons, and double-click opens them in ZBrush. If an open folder still shows blank pages, refresh the file manager (F5) |
 | 8 | Message boxes (*"Save changes before closing?"*) look like Windows 95 | GNOME message boxes, centered on ZBrush |
 | 9 | No menu entry, and a running ZBrush shows the Bottles icon in the dock | Menu entry with ZBrush's icon (if you already have one, it's kept and only routed through the launcher), only one ZBrush at a time, and ZBrush's own icon in the dock |
+| 10 | ZBrush's files (ZBrushes, ZProjects, ZStartup…) are buried deep in a hidden folder | A **ZBrush** link in `~/Applications` that opens ZBrush's program folder |
+| 11 | *"failed to set protection"* when a program starts (SELinux, e.g. Fedora, Rocky, RHEL) | Checks the SELinux setting; the setup window can fix it with a button, `install.sh` tells you the command |
+| 12 | New bottles use Wine's slower default synchronization | Turns on **fsync** if the kernel supports it (Linux 5.16+, Rocky/RHEL 9). Only the default is changed, your own choice is kept |
 
-## Requirements
+## Install: the setup window
+
+1. Download and unpack the release zip, and double-click **Install Wine for ZBrush** (the blue icon). It is a tiny program that only starts `setup.py`; its source is in `src/launcher`. In a terminal: `sh setup.sh`.
+2. Whatever is missing gets installed: Flatpak (asks for your password) and [Bottles](https://usebottles.com) from Flathub (a big download). For Bottles you choose *Only me* (no password) or *Everyone* on this computer. What you already have is skipped.
+3. Choose ZBrush's Windows installer (`.exe`). The window downloads the right Wine version, creates a bottle, installs Visual C++, opens ZBrush's own installer for you to click through, and applies all the fixes above. A list shows how each fix went, and it stays on the last page.
+4. Start ZBrush from the app menu, and turn on **Preferences → Tablet → Use Tablet** (see [below](#set-these-in-zbrush-yourself-after-installing)).
+
+The first page also checks your computer. If SELinux would block Wine, *Allow…* fixes it; if the memory limit is low, *Set…* raises it. Both ask for your password.
+
+The window is in English or Hungarian; you can switch at the top left.
+
+It also finds a ZBrush you already have in Bottles, and can **repair** it (e.g. after a Bottles update) or **remove** the fixes.
+
+**ZBrush and its license are not included.** You need Maxon's own installer and your own valid license. Maxon's Linux app is command-line only and didn't work together with ZBrush in Wine when I tried it (December 2026), so you have to take care of activating your license yourself; this package doesn't touch it.
+
+If something goes wrong, the log is `~/.cache/wine-for-zbrush-setup.log`.
+
+## By hand: `install.sh`
+
+If you already have ZBrush in Bottles, or prefer a terminal, `install.sh` applies the same fixes. It doesn't install Bottles or ZBrush, and it doesn't change SELinux, the memory limit or Bottles' folder permissions.
+
+### Requirements
 
 - [Bottles](https://usebottles.com) (Flatpak or native)
 - Runner **soda-11.0-10** installed in Bottles (*Preferences → Runners*)
 - ZBrush installed in a bottle (tested: ZBrush 2023.2)
 - An X11 desktop or XWayland. Tested on Rocky Linux 9.8 and 9.9 with GNOME on X11.
+- **With SELinux (Fedora, Rocky, RHEL):** if Wine doesn't start, or you get *"failed to set protection"*, run this once in a terminal, before installing ZBrush: `sudo setsebool -P selinuxuser_execmod 1`. It lets your programs modify their own loaded code, which Wine needs; SELinux stays on. Undo: the same with `0`.
 
-## Install
+### Run it
 
 1. Close ZBrush and Bottles.
 2. Run:
@@ -35,9 +62,13 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
    The script finds the bottle that has `ZBrush.exe` in it. If you have more than one, use `sh install.sh --bottle NAME`.
 3. Start ZBrush from the menu or the dock.
 
-**Don't change the bottle's runner in Bottles afterwards.** If you do, fixes 1–3 are lost; just run the script again.
+## Afterwards
 
-**After a Bottles update**, Bottles sometimes resets the bottle, and the old Wine file dialog comes back. Just run the script again (`sh install.sh --bottle NAME --yes`). You can run it as many times as you like.
+**Don't change the bottle's runner in Bottles.** If you do, fixes 1–3 are lost.
+
+**After a Bottles update**, Bottles sometimes resets the bottle, and the old Wine file dialog comes back.
+
+In both cases click **Repair** in the setup window, or run `sh install.sh --bottle NAME --yes` again. You can do it as many times as you like.
 
 ### Start ZBrush only once
 
@@ -49,11 +80,11 @@ Before it starts the program, the launcher also closes a dead Bottles sandbox of
 
 Starting ZBrush with the ▶ button in the Bottles window isn't protected.
 
-The handler's notifications are urgent, so GNOME shows them on top of a fullscreen ZBrush too. They stay until you close them.
+The handler's notifications are urgent, so GNOME shows them on top of a fullscreen ZBrush too. They close by themselves after 4 seconds.
 
 ## Set these in ZBrush yourself (after installing)
 
-The script doesn't change these, because they're ZBrush settings and everyone wants them a bit different.
+The setup doesn't change these, because they're ZBrush settings and everyone wants them a bit different.
 
 ### Pen pressure: Use Tablet must be ON
 
@@ -79,11 +110,13 @@ A larger document means more pixels to redraw, so rotation gets a bit slower. If
 
 ## Uninstall
 
+Click the trash button next to ZBrush in the setup window, or run:
+
 ```sh
 sh install.sh --uninstall
 ```
 
-This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, Wine's message boxes and your menu entries. The DLL overrides and the GNOME timeout are left as they are.
+This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, Wine's message boxes and your menu entries, and removes the `~/Applications/ZBrush` link (only the link, not ZBrush's files). Synchronization goes back to what it was. ZBrush, Bottles and your files stay. The DLL overrides, the GNOME timeout, the SELinux setting, the memory limit and Bottles' folder permissions are left as they are.
 
 ## What it changes
 
@@ -96,6 +129,12 @@ This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, 
 - File types `application/x-zbrush-tool` (.ztl), `application/x-zbrush-project` (.zpr) and `application/x-zbrush-file` (.zbp, .zmt, .zsc and the other ZBrush types, the same ones ZBrush registers on Windows), with icons taken from ZBrush's own `ZData/*_extension_icons.ico` (in `~/.local/share/icons/hicolor`, plus your icon theme if it lives in `~/.local/share/icons`, e.g. Papirus). Also a hidden "ZBrush" handler (`wine-for-zbrush-open.desktop` + `~/.local/bin/wine-for-zbrush-open`) that opens double-clicked files in the bottle. If ZBrush is already running, the file is loaded into it, like on Windows. Bottles (Flatpak) runs every launch in its own sandbox with its own wineserver, so a second ZBrush can't see the first one, and the two break each other. The handler therefore starts the second ZBrush inside the running one's sandbox (`flatpak enter`); it hands the file over and exits. Files must be in a folder the bottle can see. If a file isn't, you get a notification (*"ZBrush can't see this file"*) instead of ZBrush's *"Unable to open"*. To give Bottles access to a folder, use Flatseal or e.g. `flatpak override --user --filesystem=xdg-desktop com.usebottles.bottles` (your Desktop folder only).
 - Menu entries that start ZBrush from this bottle get `Exec=` pointing to `~/.local/bin/wine-for-zbrush-open` (a backup is saved next to them as `*.bak-wine-for-zbrush`), so a second ZBrush can't be started by accident. If there's none: a "ZBrush" menu entry (`wine-for-zbrush.desktop`).
 - Own icon in the dock: GNOME shows a window from the Bottles Flatpak with a menu entry's icon only if the entry's file name starts with `com.usebottles.bottles.`; otherwise you see the Bottles icon. So the menu entries get that prefix (`com.usebottles.bottles.<old name>.desktop`; a pinned dock icon stays pinned, and the uninstall gives the old names back) and a `StartupWMClass=` line with the window's class. Proton-based runners like soda give every window the same class, `steam_proton`, so the bottle gets the environment variable `SteamAppId=zbrush` (in `bottle.yml`) and ZBrush's windows become `steam_app_zbrush`.
+- If ZBrush isn't saved in the bottle's program list (`bottle.yml`), adds it with Bottles' own `bottles-cli add`. Bottles may show ZBrush without having saved it. The entry stays after an uninstall.
+- Creates the link `~/Applications/ZBrush` to ZBrush's program folder. If something else with that name is already there, it's left alone.
+- Turns on fsync in the bottle (`sync:` in `bottle.yml`), only if it was on Wine's default and the kernel supports it.
+- About 6 seconds after installing the icons, sets the permissions of your ZBrush files in Home, Desktop, Documents, Downloads and Pictures (not in subfolders) to what they already are. That makes an open file manager window show the new icons. Contents and dates don't change.
+- SELinux: `install.sh` only checks it. The setup window can turn on `selinuxuser_execmod` for you, but only if you click *Allow* and enter your password.
+- Memory limit: some systems (e.g. Rocky 9) allow a program only 65530 memory areas, and ZBrush can crash with big models. In the setup window you can choose `vm.max_map_count` (*Default* 65530, *Medium*, *High*, *Highest*); it's changed only if you click *Set* and enter your password. It is not an amount of RAM, so *High* is fine on small computers too. To undo it, choose *Default*; that also deletes `/etc/sysctl.d/90-wine-for-zbrush.conf`. How much RAM ZBrush itself uses is set in ZBrush: *Preferences → Mem*. `install.sh` doesn't touch it.
 
 ### The Wine bugs
 
@@ -119,30 +158,35 @@ ZBrush is packed and looks its Windows functions up at run time, so the DLL make
 
 ## Tested on
 
-**Software**
+| | Workstation | Lenovo T495 |
+|---|---|---|
+| CPU | AMD Ryzen 9 5900X (12 cores / 24 threads) | AMD Ryzen 5 PRO 3500U (4 cores / 8 threads) |
+| RAM | 128 GB | 16 GB |
+| GPU | NVIDIA GeForce RTX 3090 | AMD Radeon Vega 8 (integrated) |
+| GPU driver | NVIDIA 580.178.04 (open kernel module) | Mesa 26.2.8 (Flatpak) |
+| Display | 2 × 4K (3840 × 2160) 60 Hz | 1920 × 1080 |
+| Tablet | Xencelabs Pen Tablet Medium + Quick Keys (wireless dongle) | not tested |
+| OS | Rocky Linux 9.8 and 9.9 | Rocky Linux 9.9 |
+| Tested kernels | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1 | 5.14.0-741.38.1 |
+| Desktop | GNOME 40.10 on **X11** | GNOME 40.10 on **X11** |
+| ZBrush | 2023.2 (perpetual) | 2023.2 |
+| Bottles | 67.12 (Flatpak) | 67.12 (Flatpak) |
+| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush` | soda-11.0-10 → `soda-11.0-10-zbrush` |
+| DXVK / VKD3D-Proton | 3.1.1 / 3.0.1 | 3.1.1 / 3.1 |
+| Synchronization | fsync | fsync |
+| Installed with | `install.sh` | the setup window, from scratch |
+| What was tested | daily work in ZBrush | the setup from scratch, and that ZBrush starts and asks for its license |
 
-| | Version |
-|---|---|
-| ZBrush | 2023.2 (perpetual) |
-| Bottles | 67.12 (Flatpak, GNOME Platform 50 runtime) |
-| Wine runner | soda-11.0-10 (Wine 11.0) → patched copy `soda-11.0-10-zbrush` |
-| Bottle | Application environment, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1, sync: fsync |
-| OS | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) and 9.9 (kernel 5.14.0-741.37.1) |
-| Desktop | GNOME 40.10 on **X11** (Xorg 1.20.11), xdg-desktop-portal-gnome 41.2 |
-| Tablet driver | xorg-x11-drv-libinput 1.0.1 (libinput 1.19.3) |
-| GPU driver | NVIDIA 580.178.04 (open kernel module) |
+**Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. Wayland (XWayland), KDE and other distros haven't been tested either. In the setup window, installing Flatpak (it was already there on both computers) and installing Bottles for *Everyone* haven't been tried on a real system yet.
 
-**Hardware**
+## Credits
 
-| | |
-|---|---|
-| CPU | AMD Ryzen 9 5900X (12 cores / 24 threads) |
-| RAM | 128 GB |
-| GPU | NVIDIA GeForce RTX 3090 |
-| Display | 2 × 4K (3840 × 2160) 60 Hz |
-| Tablet | Xencelabs Pen Tablet Medium + Quick Keys (wireless dongle) |
+The penguin in the setup window is Tux, by Larry Ewing (lewing@isc.tamu.edu) and The GIMP. ZBrush's icon isn't in this package; the window takes it from your installed ZBrush. ZBrush is a trademark of Maxon, and this project has nothing to do with Maxon.
 
-**Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. Wayland (XWayland), KDE and other distros haven't been tested either.
+## Good to know
+
+- **Bottles can't see all your folders.** By default the Bottles Flatpak has no access to Documents, Downloads or the Desktop, so double-clicking a ZBrush file there only shows a notification. Give it access to a folder with Flatseal, or e.g. `flatpak override --user --filesystem=xdg-documents com.usebottles.bottles`. Open and Save inside ZBrush work everywhere. The setup window does this for Desktop, Documents, Downloads and Pictures if *Use my own folders* is on (then every program in Bottles can use them; undo it in Flatseal). In a folder Bottles can't see, a file saved without its extension used to end up hidden as `.xdp-NAME.ztl-XXXX` in that folder; now the dialog asks you to save once more with the full name. If you miss a file from an earlier version, press Ctrl+H in the folder and rename it.
+- ***"WinTab: Tablet Services Not Available"*** at start only means that no pen tablet is connected. Click OK.
 
 ## Known limitations
 

@@ -14,6 +14,26 @@ BOTTLE='@BOTTLE@'
 PROGRAM='@PROGRAM@'
 PREFIX='@PREFIX@'
 
+# Shows a notification for 4 seconds. It has to be urgent, or GNOME hides it over a fullscreen ZBrush,
+# but GNOME never closes urgent ones by itself, and only lets the sender close them. So one process
+# has to send it, wait and close it.
+notify() {
+    python3 - "$1" "$2" 2>/dev/null <<'PY' || notify-send -i wine-for-zbrush "$1" "$2"
+import sys, time
+from gi.repository import Gio, GLib
+name, path = 'org.freedesktop.Notifications', '/org/freedesktop/Notifications'
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+nid = bus.call_sync(name, path, name, 'Notify', GLib.Variant('(susssasa{sv}i)', (
+    'ZBrush', 0, 'wine-for-zbrush', sys.argv[1], sys.argv[2], [], {'urgency': GLib.Variant('y', 2)}, 4000)),
+    None, 0, 5000, None).unpack()[0]
+time.sleep(4)
+try:
+    bus.call_sync(name, path, name, 'CloseNotification', GLib.Variant('(u)', (nid,)), None, 0, 5000, None)
+except GLib.Error:
+    pass                                    # you closed it already
+PY
+}
+
 winpath() { printf 'Z:%s' "$(realpath -- "$1" | sed 's|/|\\|g')"; }
 
 # Bottles Flatpak sometimes leaves a dead session behind: Wine's services (services.exe,
@@ -63,7 +83,7 @@ starting() {
 }
 if [ -z "$1" ]; then
     if [ -n "$zpid" ] || starting; then
-        notify-send -u critical -i wine-for-zbrush "ZBrush is already running" "Only one ZBrush can run at a time."
+        notify "ZBrush is already running" "Only one ZBrush can run at a time."
         exit 0
     fi
     cleanup_stale
@@ -77,7 +97,7 @@ case "$CLI" in
 flatpak*)
     app=${CLI##* }
     if ! flatpak run --command=test "$app" -r "$(realpath -- "$1")" 2>/dev/null; then
-        notify-send -u critical -i wine-for-zbrush "ZBrush can't see this file" \
+        notify "ZBrush can't see this file" \
             "$(basename -- "$1") is in a folder Bottles has no access to. Move it to a drive or folder Bottles can see, or give Bottles access to this folder (Flatseal)."
         exit 1
     fi
@@ -107,7 +127,7 @@ flatpak*)
         [ -n "$inst" ] && exec flatpak enter "$inst" "$@"
         p=$(awk '{ print $4 }' "/proc/$p/stat" 2>/dev/null)
     done
-    notify-send -u critical -i wine-for-zbrush "ZBrush is already running" \
+    notify "ZBrush is already running" \
         "Load $(basename -- "$1") from inside ZBrush (Load Tool / Load Brush ...)."
     ;;
 *)
