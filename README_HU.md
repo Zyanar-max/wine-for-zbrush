@@ -2,13 +2,15 @@
 
 [English](README.md) | **Magyar**
 
-**ZBrush** Linuxon, pár kattintással. Egy telepítőablak feltesz mindent, ami a ZBrushhoz kell (**Bottles**, a megfelelő Wine, Visual C++), elindítja a ZBrush saját telepítőjét, és megjavítja, ami a Wine alatt magától nem működik: a tollnyomást, a vászon szétcsúszását, a fájlablakokat, az ikonokat és mást. Terminál nem kell hozzá.
+**ZBrush** RHEL 9-en és a vele kompatibilis Linuxokon (Rocky Linux, AlmaLinux), X11 alatt, pár kattintással. Egy telepítőablak feltesz mindent, ami a ZBrushhoz kell (**Bottles**, a megfelelő Wine, Visual C++), elindítja a ZBrush saját telepítőjét, és megjavítja, ami a Wine alatt magától nem működik: a tollnyomást, a vászon szétcsúszását, a fájlablakokat, az ikonokat és mást. Terminál nem kell hozzá.
 
 **[Töltsd le a legújabb kiadást](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, csomagold ki, és kattints duplán erre: **Install Wine for ZBrush**.
 
 [![Videó: ZBrush Linuxon, telepítés nulláról](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
 
 **[▶ Nézd meg a telepítést nulláról a YouTube-on (3 perc)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
+
+> **Támogatott rendszerek: csak X11, csak a RHEL 9 család.** A csomag a Red Hat Enterprise Linux 9-hez és a vele kompatibilis rendszerekhez készült, GNOME **X11** munkamenettel (bejelentkezéskor a fogaskeréknél válaszd az X11 / Xorg munkamenetet). Rocky Linux 9-en lett kipróbálva. **A Wayland nem támogatott**, XWaylanden keresztül sem, és más disztribúció egyelőre nem cél. Később szó lehet az Ubuntu LTS-ről.
 
 > **Ezt a saját gépemre készítettem, és úgy osztom meg, ahogy van. Támogatást nem adok hozzá, kérlek, ne keress meg vele.** Ha nálad nem működik, a telepítőablak kuka gombja (vagy a `sh install.sh --uninstall`) leszedi a javításokat. Csak saját felelősségre használd.
 >
@@ -26,7 +28,7 @@
 | 8 | Az üzenetablakok (*„Save changes before closing?”*) Windows 95-ösek | GNOME-os üzenetablakok, a ZBrush közepén |
 | 9 | Nincs menüpont, és a futó ZBrush a dokkon a Bottles ikonjával látszik | Menüpont a ZBrush ikonjával (ha már van menüpontod, az marad, csak az indítón keresztül indul), egyszerre csak egy ZBrush, és a ZBrush saját ikonja a dokkon |
 | 10 | A ZBrush fájljai (ZBrushes, ZProjects, ZStartup…) mélyen egy rejtett mappában vannak | Egy **ZBrush** link az `~/Applications` mappában, ami a ZBrush programmappáját nyitja meg |
-| 11 | Program indításakor *„failed to set protection”* hiba (SELinux, pl. Fedora, Rocky, RHEL) | Ellenőrzi a SELinux beállítást; a telepítőablak egy gombbal javítja, az `install.sh` kiírja a parancsot |
+| 11 | Program indításakor *„failed to set protection”* hiba (SELinux, RHEL-en és Rockyn alapból be van kapcsolva) | Ellenőrzi a SELinux beállítást; a telepítőablak egy gombbal javítja, az `install.sh` kiírja a parancsot |
 | 12 | Az új bottle a Wine lassabb, alapértelmezett szinkronizálását használja | Bekapcsolja az **fsyncet**, ha a kernel támogatja (Linux 5.16+, Rocky/RHEL 9). Csak az alapértéket írja át, a saját választásod megmarad |
 
 ## Telepítés: a telepítőablak
@@ -55,8 +57,8 @@ Ha a ZBrush már megvan a Bottlesben, vagy jobban szereted a terminált, az `ins
 - [Bottles](https://usebottles.com) (Flatpak vagy natív)
 - A Bottlesben a **soda-11.0-10** runner (*Beállítások → Runners*)
 - Egy bottle-be telepített ZBrush (kipróbálva: ZBrush 2023.2)
-- X11 asztal vagy XWayland. Kipróbálva: Rocky Linux 9.8 és 9.9, GNOME, X11.
-- **SELinux mellett (Fedora, Rocky, RHEL):** ha a Wine nem indul el, vagy *„failed to set protection”* hibát kapsz, futtasd ezt egyszer egy terminálban, még a ZBrush telepítése előtt: `sudo setsebool -P selinuxuser_execmod 1`. Ez megengedi a programjaidnak, hogy módosítsák a saját betöltött kódjukat, amire a Wine-nak szüksége van. A SELinux bekapcsolva marad. Visszavonás: ugyanez `0`-val.
+- RHEL 9 vagy vele kompatibilis rendszer (Rocky Linux, AlmaLinux), **X11** munkamenettel. A Wayland / XWayland nem támogatott. Kipróbálva: Rocky Linux 9.8 és 9.9, GNOME, X11.
+- **SELinux (RHEL-en és Rockyn alapból be van kapcsolva):** ha a Wine nem indul el, vagy *„failed to set protection”* hibát kapsz, futtasd ezt egyszer egy terminálban, még a ZBrush telepítése előtt: `sudo setsebool -P selinuxuser_execmod 1`. Ez megengedi a programjaidnak, hogy módosítsák a saját betöltött kódjukat, amire a Wine-nak szüksége van. A SELinux bekapcsolva marad. Visszavonás: ugyanez `0`-val.
 
 ### Futtatás
 
@@ -165,7 +167,7 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | Így lett telepítve | `install.sh` | a telepítőablakkal, nulláról |
 | Mi lett kipróbálva | napi munka a ZBrushban | a telepítés nulláról, és hogy a ZBrush elindul és kéri a licencet |
 
-**Wacommal** is működnie kell, mert a hibák a Wine általános táblakezelésében vannak, de nincs kipróbálva. A Wayland (XWayland), a KDE és más disztribúciók sincsenek kipróbálva. A telepítőablakban a Flatpak telepítése (mindkét gépen megvolt már) és a Bottles *Mindenkinek* telepítése még nem volt kipróbálva valódi rendszeren.
+**Wacommal** is működnie kell, mert a hibák a Wine általános táblakezelésében vannak, de nincs kipróbálva. Maga a RHEL, az AlmaLinux és a KDE sincs kipróbálva. A Wayland (XWayland) és más disztribúciók nem támogatottak; az Ubuntu LTS-ről később szó lehet. A telepítőablakban a Flatpak telepítése (mindkét gépen megvolt már) és a Bottles *Mindenkinek* telepítése még nem volt kipróbálva valódi rendszeren.
 
 ## Források
 
@@ -178,6 +180,7 @@ A telepítőablak pingvinje Tux, Larry Ewing (lewing@isc.tamu.edu) és a The GIM
 
 ## Ismert korlátok
 
+- Csak X11, és a RHEL 9 családhoz készült (lásd az oldal tetején).
 - A megnyitó ablak a *Legutóbbiak* nézetben indul, nem az utoljára használt mappában (a régebbi GNOME portál nem veszi figyelembe a kezdőmappát).
 - A javítások csak a **soda-11.0-10** runnerrel működnek. Más runnernél a szkript nem csinál semmit.
 - Egyszerre csak egy ZBrush futhat, és ez csak akkor van védve, ha a kezelőn keresztül indítod (lásd *Egyszerre csak egy ZBrush*).
