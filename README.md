@@ -6,6 +6,10 @@ Run **ZBrush** on Linux, set up with a few clicks. A setup window installs every
 
 **[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
 
+[![Video: ZBrush on Linux, the setup from scratch](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
+
+**[▶ Watch the setup from scratch on YouTube (3 minutes)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
+
 > **I made this for my own setup and I'm sharing it as is. There's no support, so please don't contact me about it.** If it doesn't work on your system, the trash button in the setup window (or `sh install.sh --uninstall`) removes the fixes again. Use it at your own risk.
 >
 > Vibe-coded with [Claude](https://claude.com/claude-code) (Claude Code): the Wine bugs were tracked down and patched, and the file dialog, the installer and the setup window were written in conversation with Claude.
