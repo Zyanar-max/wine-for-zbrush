@@ -10,7 +10,7 @@
 
 **[▶ Nézd meg a telepítést nulláról a YouTube-on (3 perc)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
 
-> **Támogatott rendszerek: csak X11, csak a RHEL 9 család.** A csomag a Red Hat Enterprise Linux 9-hez és a vele kompatibilis rendszerekhez készült, GNOME **X11** munkamenettel (bejelentkezéskor a fogaskeréknél válaszd az X11 / Xorg munkamenetet). Rocky Linux 9-en lett kipróbálva. **A Wayland nem támogatott**, XWaylanden keresztül sem, és más disztribúció egyelőre nem cél. Később szó lehet az Ubuntu LTS-ről.
+> **Támogatott rendszerek: csak X11, csak a RHEL 9 család.** A csomag a Red Hat Enterprise Linux 9-hez és a vele kompatibilis rendszerekhez készült, GNOME **X11** munkamenettel (bejelentkezéskor a fogaskeréknél válaszd az X11 / Xorg munkamenetet). Rocky Linux 9-en lett kipróbálva. **A Wayland nem támogatott**, XWaylanden keresztül sem, és más disztribúció nem cél. Wayland munkamenetben a telepítőablak nem telepít semmit.
 
 > **Ezt a saját gépemre készítettem, és úgy osztom meg, ahogy van. Támogatást nem adok hozzá, kérlek, ne keress meg vele.** Ha nálad nem működik, a telepítőablak kuka gombja (vagy a `sh install.sh --uninstall`) leszedi a javításokat. Csak saját felelősségre használd.
 >
@@ -167,7 +167,7 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | Így lett telepítve | `install.sh` | a telepítőablakkal, nulláról |
 | Mi lett kipróbálva | napi munka a ZBrushban | a telepítés nulláról, és hogy a ZBrush elindul és kéri a licencet |
 
-**Wacommal** is működnie kell, mert a hibák a Wine általános táblakezelésében vannak, de nincs kipróbálva. Maga a RHEL, az AlmaLinux és a KDE sincs kipróbálva. A Wayland (XWayland) és más disztribúciók nem támogatottak; az Ubuntu LTS-ről később szó lehet. A telepítőablakban a Flatpak telepítése (mindkét gépen megvolt már) és a Bottles *Mindenkinek* telepítése még nem volt kipróbálva valódi rendszeren.
+**Wacommal** is működnie kell, mert a hibák a Wine általános táblakezelésében vannak, de nincs kipróbálva. Maga a RHEL, az AlmaLinux és a KDE sincs kipróbálva. A Wayland (XWayland) és más disztribúciók nem támogatottak. A telepítőablakban a Flatpak telepítése (mindkét gépen megvolt már) és a Bottles *Mindenkinek* telepítése még nem volt kipróbálva valódi rendszeren.
 
 ## Források
 
