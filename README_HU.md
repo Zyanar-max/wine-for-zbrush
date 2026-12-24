@@ -1,5 +1,7 @@
 # Wine for ZBrush
 
+[English](README.md) | **Magyar**
+
 **ZBrush** Linuxon, pár kattintással. Egy telepítőablak feltesz mindent, ami a ZBrushhoz kell (**Bottles**, a megfelelő Wine, Visual C++), elindítja a ZBrush saját telepítőjét, és megjavítja, ami a Wine alatt magától nem működik: a tollnyomást, a vászon szétcsúszását, a fájlablakokat, az ikonokat és mást. Terminál nem kell hozzá.
 
 **[Töltsd le a legújabb kiadást](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, csomagold ki, és kattints duplán erre: **Install Wine for ZBrush**.
