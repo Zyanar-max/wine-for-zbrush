@@ -10,10 +10,13 @@
   7. ZBrush file icons (.ztl, .zpr, .zbp, .zmt...) and double-click to open in ZBrush
   8. GNOME message boxes ("Save changes before closing?" ...) instead of Wine's
   9. Menu entry with ZBrush's icon, never a second ZBrush, ZBrush's own icon in the dock (not Bottles')
+ 10. ~/Applications/ZBrush: a link to ZBrush's program folder (ZBrushes, ZProjects, ZStartup...)
+ 11. SELinux: checks the setting Wine needs (changes nothing)
+ 12. fsync instead of Wine's slower default synchronization, if the kernel has it
 
 Usage: sh install.sh [--bottle NAME] [--uninstall] [--yes]
 """
-import argparse, base64, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time, zlib
+import argparse, base64, configparser, ctypes, errno, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time, zlib
 
 BASE_RUNNER = 'soda-11.0-10'
 FIX_RUNNER = 'soda-11.0-10-zbrush'
@@ -40,6 +43,8 @@ CLSIDS = ('DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7',   # FileOpenDialog
 VC_OVERRIDES = ('vcomp140', 'vcomp120', 'vcomp110', 'vcomp100')
 
 ASSUME_YES = False
+KEEP_TIMEOUT = False
+INCOMPLETE = []             # skipped steps: exit code 2
 
 
 def say(msg=''):
@@ -48,6 +53,10 @@ def say(msg=''):
 
 def ok(msg):
     say('  [ok] ' + msg)
+
+
+def skip(msg):
+    say('  [-]  ' + msg)
 
 
 def warn(msg):
@@ -257,6 +266,14 @@ def ico_to_pngs(path):
     return out
 
 
+def read_icons(path):
+    """ico_to_pngs, or nothing if the icon is missing or broken (icons must never stop the setup)."""
+    try:
+        return ico_to_pngs(path)
+    except (OSError, ValueError, IndexError, KeyError, struct.error, zlib.error):
+        return {}
+
+
 def icon_theme_dirs():
     """mimetypes folders of the active icon theme if it lives in the user's home.
     Themes with a generic file icon (e.g. Papirus) win over hicolor otherwise."""
@@ -267,8 +284,31 @@ def icon_theme_dirs():
         return None, []
     root = os.path.join(DATA, 'icons', theme)
     if not theme or theme == 'hicolor' or not os.path.isdir(root):
-        return None, []
+        return None, system_theme_dirs(theme)
     return root, glob.glob(os.path.join(root, '*', 'mimetypes'))
+
+
+def system_theme_dirs(theme):
+    """The same for themes in /usr/share, such as GNOME's own Adwaita: its blank page wins over hicolor too.
+    Icon folders in the user's home are added to the theme of the same name, so nothing in /usr changes."""
+    out, todo, seen = [], [theme, 'Adwaita'], set()
+    while todo:
+        name = todo.pop(0)
+        if not name or name == 'hicolor' or name in seen:
+            continue
+        seen.add(name)
+        ini = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            ini.read(os.path.join('/usr/share/icons', name, 'index.theme'), encoding='utf-8')
+            main = ini['Icon Theme']
+        except (KeyError, OSError, ValueError, configparser.Error):
+            continue
+        todo += [n.strip() for n in main.get('Inherits', '').split(',')]
+        for d in main.get('Directories', '').split(','):
+            d = d.strip()
+            if d and d in ini and ini[d].get('Context', '').lower() == 'mimetypes' and '..' not in d:
+                out.append(os.path.join(DATA, 'icons', name, d))
+    return out
 
 
 def find_program(yml):
@@ -282,12 +322,63 @@ def find_program(yml):
     return None
 
 
+def ensure_program(root, bottle, bdir):
+    """ZBrush's name in bottle.yml; adds ZBrush there if it's missing.
+
+    Bottles also lists programs it finds through Windows shortcuts, but doesn't save those, so on a
+    fresh bottle ZBrush can be visible in Bottles and still be missing from bottle.yml."""
+    yml = os.path.join(bdir, 'bottle.yml')
+    program = find_program(yml)
+    folder = zbrush_dir(bdir)
+    if program or not folder:
+        return program
+    cli = (['flatpak', 'run', '--command=bottles-cli', FLATPAK_ID]
+           if '/.var/app/%s/' % FLATPAK_ID in root else ['bottles-cli'])
+    try:
+        subprocess.run(cli + ['add', '-b', bottle, '-n', 'ZBrush', '-p', os.path.join(folder, 'ZBrush.exe')],
+                       capture_output=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    program = find_program(yml)
+    if program:
+        ok('ZBrush added to the bottle\'s program list')
+    return program
+
+
+def refresh_open_folders():
+    """An open Files window keeps the old blank icons until it hears that a file changed. Sets the ZBrush files'
+    permissions to what they already are: that sends the signal, and changes neither the contents nor the date.
+    Only the usual folders, without subfolders. Runs a bit later, because programs notice new file types after 5 s."""
+    exts = tuple('.' + e for m in MIME_TYPES for e in m[2])
+    home = os.path.realpath(os.path.expanduser('~'))
+    folders = {home}
+    for var in ('DESKTOP', 'DOCUMENTS', 'DOWNLOAD', 'PICTURES'):
+        if shutil.which('xdg-user-dir'):
+            folders.add(subprocess.run(['xdg-user-dir', var], capture_output=True, text=True).stdout.strip())
+    files = []
+    for folder in filter(None, folders):
+        try:
+            if os.stat(folder).st_dev == os.stat(home).st_dev:      # no network drives
+                files += [e.path for e in os.scandir(folder) if e.name.lower().endswith(exts)
+                          and e.is_file(follow_symlinks=False) and e.stat().st_uid == os.getuid()]
+        except OSError:
+            pass
+    if files:
+        subprocess.Popen(['sh', '-c', 'sleep 6; for f; do chmod --reference="$f" -- "$f"; done', 'sh', *files[:2000]],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+
+
 def install_desktop(root, bottle, bdir):
     zdata = glob.glob(os.path.join(bdir, 'drive_c', 'Program Files', '*', 'ZData'))
     zdata = [z for z in zdata if os.path.isfile(os.path.join(os.path.dirname(z), 'ZBrush.exe'))]
     program = find_program(os.path.join(bdir, 'bottle.yml'))
     if not zdata or not program:
-        warn('ZBrush program entry or ZData folder not found, skipped')
+        if not zdata:
+            warn('ZBrush\'s ZData folder not found, skipped. Is ZBrush installed completely?')
+        else:
+            warn('ZBrush could not be added to the bottle\'s program list, skipped. Add it by hand: open the')
+            warn('bottle in Bottles -> Add Shortcuts... -> choose ZBrush.exe, close Bottles, run this script again.')
         return
     zdata = zdata[0]
 
@@ -309,13 +400,16 @@ def install_desktop(root, bottle, bdir):
     theme_root, theme_dirs = icon_theme_dirs()
     for mime, _, _, ico, _ in MIME_TYPES:
         name = mime.replace('/', '-')
-        pngs = ico_to_pngs(os.path.join(zdata, ico))
+        pngs = read_icons(os.path.join(zdata, ico))
+        if not pngs:
+            continue                            # this ZBrush version has no such icon
         for size, png in pngs.items():
             d = os.path.join(DATA, 'icons', 'hicolor', f'{size}x{size}', 'mimetypes')
             os.makedirs(d, exist_ok=True)
             open(os.path.join(d, name + '.png'), 'wb').write(png)
         for d in theme_dirs:
-            m = re.match(r'(\d+)x\d+(@2x)?', os.path.basename(os.path.dirname(d)))
+            os.makedirs(d, exist_ok=True)
+            m = re.search(r'/(\d+)(?:x\d+)?(@2x)?(?=/|$)', d[len(os.path.join(DATA, 'icons')):])
             dim = int(m.group(1)) if m else 256
             want = dim * (2 if m and m.group(2) else 1)
             src = min((s for s in pngs if s >= want), default=max(pngs))
@@ -324,7 +418,7 @@ def install_desktop(root, bottle, bdir):
                 f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
                 f'width="{dim}" height="{dim}" viewBox="0 0 {src} {src}"><image width="{src}" height="{src}" '
                 f'xlink:href="data:image/png;base64,{b64}"/></svg>\n')
-    app_icon = ico_to_pngs(os.path.join(zdata, 'ZLogo.ico')) if os.path.exists(os.path.join(zdata, 'ZLogo.ico')) else {}
+    app_icon = read_icons(os.path.join(zdata, 'ZLogo.ico'))
     if app_icon:
         size = max(app_icon)
         d = os.path.join(DATA, 'icons', 'hicolor', f'{size}x{size}', 'apps')
@@ -355,8 +449,8 @@ def install_desktop(root, bottle, bdir):
     subprocess.run(['xdg-mime', 'default', 'wine-for-zbrush-open.desktop'] + OPENABLE,
                    capture_output=True)
     ok('ZBrush file icons installed (.ztl, .zpr, .zbp, .zmt, ...), double-click opens them in ZBrush')
-    if not theme_root:
-        say('       (if you only see a blank page icon, your icon theme hides them; restart the file manager first)')
+    refresh_open_folders()
+    say('       (a folder that is already open can need F5)')
     say('       Files must be on a drive the bottle can see (e.g. E:/F:/G: or Z:).')
 
 
@@ -367,10 +461,15 @@ def uninstall_desktop():
     for mime, *_ in MIME_TYPES:
         name = mime.replace('/', '-')
         paths += glob.glob(os.path.join(DATA, 'icons', '*', '*', 'mimetypes', name + '.*'))
+        paths += glob.glob(os.path.join(DATA, 'icons', '*', 'mimetypes', '*', name + '.*'))
     paths += glob.glob(os.path.join(DATA, 'icons', 'hicolor', '*', 'apps', 'wine-for-zbrush.png'))
     for p in paths:
         if os.path.exists(p):
             os.unlink(p)
+            d = os.path.dirname(p)              # and the theme folders that are empty now
+            while d.startswith(os.path.join(DATA, 'icons') + os.sep) and not os.listdir(d):
+                os.rmdir(d)
+                d = os.path.dirname(d)
     subprocess.run(['update-mime-database', os.path.join(DATA, 'mime')], capture_output=True)
     subprocess.run(['update-desktop-database', os.path.join(DATA, 'applications')], capture_output=True)
     ok('file icons and double-click handler removed')
@@ -561,6 +660,87 @@ def uninstall_menu(state):
         os.unlink(own)
 
 
+# ---- 10: link to the program folder ------------------------------------------------------
+
+APP_LINK = os.path.expanduser('~/Applications/ZBrush')
+
+
+def install_app_link(bdir, state):
+    folder = zbrush_dir(bdir)
+    if not folder:
+        return warn('ZBrush.exe not found, skipped')
+    if os.path.islink(APP_LINK) and os.readlink(APP_LINK) == state.get('app_link'):
+        os.unlink(APP_LINK)                     # ours: make it again, the folder may have changed
+    elif os.path.islink(APP_LINK) and os.path.realpath(APP_LINK) == os.path.realpath(folder):
+        return ok('~/Applications/ZBrush already opens ZBrush\'s folder')
+    elif os.path.lexists(APP_LINK):
+        return warn('~/Applications/ZBrush already exists and is something else, left alone')
+    os.makedirs(os.path.dirname(APP_LINK), exist_ok=True)
+    os.symlink(folder, APP_LINK)
+    state['app_link'] = folder
+    ok('~/Applications/ZBrush opens ZBrush\'s folder (ZBrushes, ZProjects, ZStartup ...)')
+
+
+def uninstall_app_link(state):
+    if state.get('app_link') and os.path.islink(APP_LINK) and os.readlink(APP_LINK) == state['app_link']:
+        os.unlink(APP_LINK)                     # only the link, never the folder behind it
+        ok('~/Applications/ZBrush link removed')
+
+
+# ---- 11: SELinux ---------------------------------------------------------------------------
+
+def selinux_check():
+    if not shutil.which('getenforce') or not shutil.which('getsebool'):
+        return ok('no SELinux, nothing to check')
+    if subprocess.run(['getenforce'], capture_output=True, text=True).stdout.strip() != 'Enforcing':
+        return ok('SELinux is not enforcing, nothing to check')
+    out = subprocess.run(['getsebool', 'selinuxuser_execmod'], capture_output=True, text=True).stdout.strip()
+    if not out or out.endswith('on'):
+        return ok('SELinux allows what Wine needs' if out else 'this SELinux policy has no such setting')
+    warn('SELinux can block Wine ("failed to set protection" when a program starts). Run this once in a terminal:')
+    warn('    sudo setsebool -P selinuxuser_execmod 1')
+
+
+# ---- 12: fsync -----------------------------------------------------------------------------
+
+def fsync_supported():
+    """Asks the kernel for futex_waitv (Linux 5.16, also in Rocky/RHEL 9): with no arguments it answers EINVAL."""
+    if os.uname().machine != 'x86_64':
+        return False
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.syscall(449, None, 0, 0, None, 0) == -1 and ctypes.get_errno() == errno.EINVAL
+    except (OSError, AttributeError):
+        return False
+
+
+def sync_line(text):
+    return re.search(r'^( +sync: *)([\w-]+) *$', text, re.M)
+
+
+def install_fsync(yml, state):
+    text = open(yml, encoding='utf-8').read()
+    m = sync_line(text)
+    now = m.group(2) if m else None
+    if now != 'wine':
+        return (ok if now == 'fsync' else skip)(f'the bottle uses {now}, left as it is') if now else warn('no sync setting in the bottle, skipped')
+    if 'sync' in state:
+        return skip('you set it back to "wine" in Bottles, left as it is')
+    if not fsync_supported():
+        return skip('this kernel has no fsync, left as it is')
+    open(yml, 'w', encoding='utf-8').write(text[:m.start()] + m.group(1) + 'fsync' + text[m.end():])
+    state['sync'] = now
+    ok('fsync turned on (change it in Bottles: the bottle -> Settings -> Synchronization)')
+
+
+def uninstall_fsync(yml, state):
+    text = open(yml, encoding='utf-8').read()
+    m = sync_line(text)
+    if m and m.group(2) == 'fsync' and state.get('sync'):
+        open(yml, 'w', encoding='utf-8').write(text[:m.start()] + m.group(1) + state['sync'] + text[m.end():])
+        ok('synchronization set back to ' + state['sync'])
+
+
 # ---- install / uninstall --------------------------------------------------
 
 # ---- 8: GNOME message boxes ----------------------------------------------------------
@@ -670,12 +850,18 @@ def install(root, bottle):
     state_path = os.path.join(bdir, STATE)
     state = json.load(open(state_path)) if os.path.exists(state_path) else {}
     undo_dock_names(state)              # step 9 renames the menu entries again
+    ensure_program(root, bottle, bdir)  # first: Bottles rewrites bottle.yml here
+
+    def save():                         # after every step, so an interrupted setup can be undone
+        with open(state_path, 'w') as f:
+            json.dump(state, f, indent=1)
 
     say('\n1-3. Pen pressure + tearing (patched Wine runner)')
     runner = build_runner(root)
     old_runner = read_yaml_value(yml, 'Runner')
     if old_runner != FIX_RUNNER:
         state.setdefault('runner', old_runner)
+    save()
     shutil.copy2(yml, yml + '.bak-wine-for-zbrush')
     set_yaml_value(yml, 'Runner', FIX_RUNNER)
     ok(f'bottle "{bottle}" now uses {FIX_RUNNER} (was {old_runner})')
@@ -711,29 +897,45 @@ def install(root, bottle):
             capture_output=True).returncode == 0:
         say('  GNOME warns after 5 s that ZBrush is "not responding" while it loads big files.')
         say('  This changes it to 20 s for ALL programs (undo: gsettings reset org.gnome.mutter check-alive-timeout).')
-        if ask('  Set it to 20 seconds?'):
+        if not KEEP_TIMEOUT and ask('  Set it to 20 seconds?'):
             subprocess.run(['gsettings', 'set', 'org.gnome.mutter', 'check-alive-timeout', '20000'])
             ok('set to 20 s')
         else:
-            ok('left unchanged')
+            skip('left unchanged')
     else:
-        ok('not GNOME, skipped')
+        skip('not GNOME, skipped')
 
     say('\n7. File icons and double-click')
     install_desktop(root, bottle, bdir)
 
     say('\n8. GNOME message boxes')
     install_msgbox(bdir, state)
+    save()
 
     say('\n9. Menu entry, only one ZBrush at a time, own icon in the dock')
     entries = install_menu(bottle, bdir, state)
+    save()
     if entries:
         wm_class = apply_dock(root, yml, 'ZBrush.exe', 'zbrush', entries, state)
         ok('a second ZBrush can\'t be started by accident (you get a notification instead)')
         ok(f'a running ZBrush shows its own icon, not Bottles\' (window class {wm_class})')
 
-    json.dump(state, open(state_path, 'w'), indent=1)
-    say('\nDone. Start ZBrush from the menu or the dock.')
+    say('\n10. ZBrush\'s folder in ~/Applications')
+    install_app_link(bdir, state)
+    save()
+
+    say('\n11. SELinux')
+    selinux_check()
+
+    say('\n12. Faster synchronization (fsync)')
+    install_fsync(yml, state)
+    save()
+
+    if entries:
+        say('\nDone. Start ZBrush from the menu or the dock.')
+    else:
+        say('\nNOT COMPLETE: there is no menu entry, because steps 7 and 9 were skipped. See the [!] lines above.')
+        INCOMPLETE.append(9)
     say('Do not change the bottle\'s runner in Bottles, or fixes 1-3 are lost (run this script again).')
 
 
@@ -762,7 +964,9 @@ def uninstall(root, bottle):
     ok('Wine file dialogs restored')
     uninstall_msgbox(bdir, state)
     remove_dock(yml, state)
+    uninstall_fsync(yml, state)
     uninstall_menu(state)
+    uninstall_app_link(state)
     uninstall_desktop()
     if os.path.exists(state_path):
         os.unlink(state_path)
@@ -771,13 +975,15 @@ def uninstall(root, bottle):
 
 
 def main():
-    global ASSUME_YES
+    global ASSUME_YES, KEEP_TIMEOUT
     ap = argparse.ArgumentParser(description='Wine for ZBrush fixes for Bottles')
     ap.add_argument('--bottle', help='bottle name (default: the one with ZBrush.exe)')
     ap.add_argument('--uninstall', action='store_true')
     ap.add_argument('--yes', action='store_true', help='answer yes to questions')
+    ap.add_argument('--keep-timeout', action='store_true', help='leave GNOME\'s "not responding" time alone')
     a = ap.parse_args()
     ASSUME_YES = a.yes
+    KEEP_TIMEOUT = a.keep_timeout
 
     say('Wine for ZBrush')
     root = find_bottles_root()
@@ -803,6 +1009,8 @@ def main():
         uninstall(root, bottle)
     else:
         install(root, bottle)
+        if INCOMPLETE:
+            sys.exit(2)
 
 
 if __name__ == '__main__':
