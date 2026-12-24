@@ -147,7 +147,7 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | Videókártya | NVIDIA GeForce RTX 3090 | AMD Radeon Vega 8 (integrált) |
 | Videókártya-meghajtó | NVIDIA 580.178.04 (open kernel module) | Mesa 26.2.8 (Flatpak) |
 | Kijelző | 2 × 4K (3840 × 2160), 60 Hz | 1920 × 1080 |
-| Tábla | Xencelabs Pen Tablet Medium + Quick Keys (vezeték nélküli dongle) | nincs kipróbálva |
+| Tábla | Xencelabs Pen Tablet Medium + Quick Keys (vezeték nélküli dongle) | Xencelabs Pen Tablet Medium |
 | Rendszer | Rocky Linux 9.8 és 9.9 | Rocky Linux 9.9 |
 | Tesztelt kernelek | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1 | 5.14.0-741.38.1 |
 | Asztal | GNOME 40.10, **X11** | GNOME 40.10, **X11** |
