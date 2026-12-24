@@ -274,7 +274,7 @@ class Setup:
 
     # ---- checks
     def check(self):
-        items, ready, removable = [], True, True
+        items, ready = [], True
         items.append(dict(title='Bottles', state='ok', detail=T('installed', 'telepítve')))
 
         blocked = False
@@ -283,7 +283,7 @@ class Setup:
             val = subprocess.run(['getsebool', 'selinuxuser_execmod'], capture_output=True, text=True).stdout.strip()
             blocked = mode == 'Enforcing' and val.endswith('off')
         if blocked:
-            ready = removable = False
+            ready = False
             items.append(dict(title='SELinux', state='fail', action='selinux' if shutil.which('pkexec') else '',
                               command=SELINUX_CMD, detail=T(
                 'This protection blocks Wine. The button allows programs to modify their own loaded code, which Wine '
@@ -314,13 +314,12 @@ class Setup:
         kind = os.environ.get('XDG_SESSION_TYPE', '')
         if kind == 'x11':
             items.append(dict(title='X11', state='ok', detail=T('supported', 'támogatott')))
-        elif kind == 'wayland':                 # removing the fixes still works here
-            ready = False
-            items.append(dict(title='Wayland', state='fail', detail=T(
-                'Not supported, this only works on X11. Log out, click your name, choose an X11 session (e.g. "GNOME on Xorg") '
-                'with the gear at the bottom right, log in, and start this again.',
-                'Nem támogatott, ez csak X11-en működik. Jelentkezz ki, kattints a nevedre, a jobb alsó fogaskeréknél válassz '
-                'X11 munkamenetet (pl. „GNOME on Xorg”), lépj be, és indítsd el ezt újra.')))
+        elif kind == 'wayland':                 # only a warning: whoever wants to can still install
+            items.append(dict(title='Wayland', state='warn', detail=T(
+                'Not supported, only X11 is. You can install it, but at your own risk. To switch to X11: log out, click your '
+                'name, and choose an X11 session (e.g. "GNOME on Xorg") with the gear at the bottom right.',
+                'Nem támogatott, csak az X11. Telepítheted, de saját felelősségre. Váltás X11-re: jelentkezz ki, kattints a '
+                'nevedre, és a jobb alsó fogaskeréknél válassz X11 munkamenetet (pl. „GNOME on Xorg”).')))
         else:
             items.append(dict(title=T('Session: ', 'Munkamenet: ') + (kind or '?'), state='warn', detail=T(
                 'Could not tell if this is X11. Only X11 is supported.',
@@ -342,7 +341,7 @@ class Setup:
                                     fixed=os.path.exists(os.path.join(bdir, I.STATE))))
         own = subprocess.run(['flatpak', 'override', '--user', '--show', APP], capture_output=True, text=True).stdout
         # whoever has already chosen folders for Bottles keeps that choice, unless they turn this on
-        self.tell('checks', items=items, bottles=bottles, ready=ready, removable=removable,
+        self.tell('checks', items=items, bottles=bottles, ready=ready,
                   folders=dict(show=bool(self.hidden_folders()), on='filesystems=' not in own))
 
     # ---- running things

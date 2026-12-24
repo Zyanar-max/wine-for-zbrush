@@ -10,7 +10,7 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 
 **[▶ Watch the setup from scratch on YouTube (3 minutes)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
 
-> **Supported systems: X11 only, RHEL 9 family only.** This package is made for Red Hat Enterprise Linux 9 and its compatible rebuilds, with a GNOME on **X11** session (at login, click the gear and choose the X11 / Xorg session). It was tested on Rocky Linux 9. **Wayland isn't supported**, not even through XWayland, and other distros aren't targeted. The setup window doesn't install anything in a Wayland session.
+> **Supported systems: X11 only, RHEL 9 family only.** This package is made for Red Hat Enterprise Linux 9 and its compatible rebuilds, with a GNOME on **X11** session (at login, click the gear and choose the X11 / Xorg session). It was tested on Rocky Linux 9. **Wayland isn't supported**, not even through XWayland, and other distros aren't targeted. In a Wayland session the setup window only warns you; you can still install, at your own risk.
 
 > **I made this for my own setup and I'm sharing it as is. There's no support, so please don't contact me about it.** If it doesn't work on your system, the trash button in the setup window (or `sh install.sh --uninstall`) removes the fixes again. Use it at your own risk.
 >
