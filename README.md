@@ -23,7 +23,7 @@ Fixes for running **ZBrush** on Linux in **Bottles**. Install ZBrush in a bottle
 - [Bottles](https://usebottles.com) (Flatpak or native)
 - Runner **soda-11.0-10** installed in Bottles (*Preferences → Runners*)
 - ZBrush installed in a bottle (tested: ZBrush 2023.2)
-- An X11 desktop or XWayland. Tested on Rocky Linux 9 with GNOME on X11.
+- An X11 desktop or XWayland. Tested on Rocky Linux 9.8 and 9.9 with GNOME on X11.
 
 ## Install
 
@@ -127,7 +127,7 @@ ZBrush is packed and looks its Windows functions up at run time, so the DLL make
 | Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | soda-11.0-10 (Wine 11.0) → patched copy `soda-11.0-10-zbrush` |
 | Bottle | Application environment, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1, sync: fsync |
-| OS | Rocky Linux 9.8, kernel 5.14.0-687 |
+| OS | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) and 9.9 (kernel 5.14.0-741.37.1) |
 | Desktop | GNOME 40.10 on **X11** (Xorg 1.20.11), xdg-desktop-portal-gnome 41.2 |
 | Tablet driver | xorg-x11-drv-libinput 1.0.1 (libinput 1.19.3) |
 | GPU driver | NVIDIA 580.178.04 (open kernel module) |

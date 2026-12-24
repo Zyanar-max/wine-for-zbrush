@@ -23,7 +23,7 @@ Javítások ahhoz, hogy a **ZBrush** Linuxon, **Bottles**-ben rendesen működj�
 - [Bottles](https://usebottles.com) (Flatpak vagy natív)
 - A Bottlesben a **soda-11.0-10** runner (*Beállítások → Runners*)
 - Egy bottle-be telepített ZBrush (kipróbálva: ZBrush 2023.2)
-- X11 asztal vagy XWayland. Kipróbálva: Rocky Linux 9, GNOME, X11.
+- X11 asztal vagy XWayland. Kipróbálva: Rocky Linux 9.8 és 9.9, GNOME, X11.
 
 ## Telepítés
 
@@ -109,7 +109,7 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | soda-11.0-10 (Wine 11.0) → javított másolat: `soda-11.0-10-zbrush` |
 | Bottle | Application környezet, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1, sync: fsync |
-| Rendszer | Rocky Linux 9.8, kernel 5.14.0-687 |
+| Rendszer | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) és 9.9 (kernel 5.14.0-741.37.1) |
 | Asztal | GNOME 40.10, **X11** (Xorg 1.20.11), xdg-desktop-portal-gnome 41.2 |
 | Táblameghajtó | xorg-x11-drv-libinput 1.0.1 (libinput 1.19.3) |
 | Videókártya-meghajtó | NVIDIA 580.178.04 (open kernel module) |
