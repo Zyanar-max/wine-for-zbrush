@@ -1,6 +1,6 @@
 # Wine for ZBrush with Maxon App
 
-**English** | [Magyar](README_HU.md)
+**English** | [Magyar](README_HU.md) | [Polski](README_PL.md)
 
 Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), on X11, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
 
