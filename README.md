@@ -1,4 +1,4 @@
-# Wine for ZBrush
+# Wine for ZBrush with Maxon App
 
 **English** | [Magyar](README_HU.md)
 
