@@ -4,6 +4,24 @@
 
 Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), on X11, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
 
+## Maxon App problems and their fixes
+
+| # | Problem in the Maxon App under Wine | Fix |
+|---|---------|-----|
+| 1 | Sign-in fails: Maxon's server answers *400 Bad Request*, because Wine sends the request type in lowercase | `winhttp.dll` sends it in uppercase, as Windows does ([Wine bug 61095](https://bugs.winehq.org/show_bug.cgi?id=61095)) |
+| 2 | Sign-in doesn't finish, because Wine refuses requests that contain an empty header line and never sends them | `winhttp.dll` takes the empty lines out ([Wine bug 61096](https://bugs.winehq.org/show_bug.cgi?id=61096)) |
+| 3 | After signing in, the page stays on *"Waiting for Maxon App"*: Wine ignores the app's own `mxapp://` links | The links are registered where Wine finds them |
+| 4 | Maxon's installer stops halfway, and the Maxon App then only shows a spinner, because Microsoft WebView2 is missing | WebView2 is installed first |
+| 5 | The window stays empty: the part of WebView2 that draws crashes | WebView2 draws with Vulkan (a setting for WebView2 only) |
+| 6 | The page is drawn in the wrong place, over the title bar | Wine patch (winex11) |
+| 7 | The window turns white after another window covered it, or stays black after the start | Wine patch (winex11), and `winhttp.dll` asks the page to draw itself again |
+| 8 | On GNOME, the window has a Windows-style title bar | Wine patch (winex11): your desktop draws the frame |
+| 9 | The Maxon App and ZBrush share one icon in the dock | Wine patch (winex11): each has its own |
+| 10 | A ZBrush installed or updated by the Maxon App has none of the fixes | They are put on by themselves after every installation, and a window shows each one |
+| 11 | The Maxon App keeps drawing in the background while you sculpt | It's minimised after 8 seconds without use while ZBrush runs; click it and it's back |
+
+None of Maxon's own files is changed. Not fixed: see [Known limitations](#known-limitations).
+
 **[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
 
 [![Video: ZBrush on Linux, the setup from scratch](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
@@ -70,23 +88,7 @@ It also finds a ZBrush you already have in Bottles, and can **repair** it (e.g. 
 
 ![ZBrush 2026.2.1 on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
 
-#### Maxon App problems and their fixes
-
-| # | Problem in the Maxon App under Wine | Fix |
-|---|---------|-----|
-| 1 | Sign-in fails: Maxon's server answers *400 Bad Request*, because Wine sends the request type in lowercase | `winhttp.dll` sends it in uppercase, as Windows does ([Wine bug 61095](https://bugs.winehq.org/show_bug.cgi?id=61095)) |
-| 2 | Sign-in doesn't finish, because Wine refuses requests that contain an empty header line and never sends them | `winhttp.dll` takes the empty lines out ([Wine bug 61096](https://bugs.winehq.org/show_bug.cgi?id=61096)) |
-| 3 | After signing in, the page stays on *"Waiting for Maxon App"*: Wine ignores the app's own `mxapp://` links | The links are registered where Wine finds them |
-| 4 | Maxon's installer stops halfway, and the Maxon App then only shows a spinner, because Microsoft WebView2 is missing | WebView2 is installed first |
-| 5 | The window stays empty: the part of WebView2 that draws crashes | WebView2 draws with Vulkan (a setting for WebView2 only) |
-| 6 | The page is drawn in the wrong place, over the title bar | Wine patch (winex11) |
-| 7 | The window turns white after another window covered it, or stays black after the start | Wine patch (winex11), and `winhttp.dll` asks the page to draw itself again |
-| 8 | On GNOME, the window has a Windows-style title bar | Wine patch (winex11): your desktop draws the frame |
-| 9 | The Maxon App and ZBrush share one icon in the dock | Wine patch (winex11): each has its own |
-| 10 | A ZBrush installed or updated by the Maxon App has none of the fixes | They are put on by themselves after every installation, and a window shows each one |
-| 11 | The Maxon App keeps drawing in the background while you sculpt | It's minimised after 8 seconds without use while ZBrush runs; click it and it's back |
-
-None of Maxon's own files is changed. Not fixed: see [Known limitations](#known-limitations).
+What it fixes in the Maxon App: see the [table at the top](#maxon-app-problems-and-their-fixes).
 
 A ZBrush you already have in another bottle is not touched, and it keeps the double-click on ZBrush files. If you have none, the ZBrush from the Maxon App gets it.
 
