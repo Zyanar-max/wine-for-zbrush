@@ -1,7 +1,7 @@
 # The window of "Install Wine for ZBrush". Runs INSIDE the Bottles Flatpak, because that always has
 # GTK 4 + libadwaita, on every distro. It only draws and asks; setup.py on the host does the work.
 # setup.py -> stdin: one JSON object per line. stdout -> setup.py: one JSON object per line.
-import base64, json, os, sys, threading
+import base64, json, os, sys, threading, time
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
@@ -22,15 +22,19 @@ def send(**kw):
         os._exit(0)
 
 
+FOLLOW = bool(os.environ.get('WFZ_FOLLOW'))      # only shows another program's work: starts with that page
+
 ICONS = {'ok': 'object-select-symbolic', 'warn': 'dialog-warning-symbolic', 'fail': 'dialog-error-symbolic',
          'todo': 'content-loading-symbolic', 'skip': 'list-remove-symbolic'}
 
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title='Wine for ZBrush', default_width=640, default_height=860)
+        super().__init__(application=app, title='Wine for ZBrush', default_width=640, default_height=720 if FOLLOW else 860)
         self.busy = False
         self.steps = {}
+        self.frac, self.since = None, 0
+        GLib.timeout_add(150, self.tick)
         view = Adw.ToolbarView()
         bar = Adw.HeaderBar()
         self.lang = Gtk.Box(valign=Gtk.Align.CENTER)
@@ -43,7 +47,7 @@ class Window(Adw.ApplicationWindow):
         self.lang.append(hu)
         bar.pack_start(self.lang)
         view.add_top_bar(bar)
-        self.folders_known = False
+        self.rows, self.want, self.came_from = [], {}, 'start'
         self.logos = Gtk.Box(spacing=20, halign=Gtk.Align.CENTER, margin_top=12)
         self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.page.append(self.logos)
@@ -57,19 +61,21 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self.page_start(), 'start')
         self.stack.add_named(self.page_work(), 'work')
         self.stack.add_named(self.page_end(), 'end')
+        self.stack.add_named(self.page_folders(), 'folders')
         # the language can only be changed on the first page
         self.stack.connect('notify::visible-child-name', lambda s, _p: self.lang.set_visible(
             s.get_visible_child_name() == 'start'))
+        if FOLLOW:
+            self.stack.set_visible_child_name('work')
         self.page.append(self.stack)
 
     def set_language(self, hu_button):
         global HU
         HU = hu_button.get_active()
-        wait, folders = self.timeout.get_active(), self.folders.get_active()
+        wait = self.timeout.get_active()
         self.page.remove(self.stack)
         self.build_pages()
         self.timeout.set_active(wait)
-        self.folders.set_active(folders)
         send(ev='language', hu=HU)              # setup.py answers with the checks in this language
 
     # ---- pages
@@ -100,7 +106,14 @@ class Window(Adw.ApplicationWindow):
         self.found_rows = []
 
         new = Adw.PreferencesGroup(title=T('New ZBrush', 'Új ZBrush'))
-        self.pick = Adw.ActionRow(title=T('Install from the Windows installer', 'Telepítés a windowsos telepítőből'),
+        self.maxon = Adw.ActionRow(title=T('With the Maxon App', 'A Maxon Appal'), subtitle=T(
+            'You sign in there and install ZBrush from it, like on Windows', 'Bejelentkezel, és onnan telepíted a ZBrusht, mint Windowson'))
+        self.maxon_btn = Gtk.Button(label=T('Continue…', 'Tovább…'), valign=Gtk.Align.CENTER)
+        self.maxon_btn.add_css_class('suggested-action')
+        self.maxon_btn.connect('clicked', lambda *_: send(ev='maxon'))
+        self.maxon.add_suffix(self.maxon_btn)
+        new.add(self.maxon)
+        self.pick = Adw.ActionRow(title=T('With ZBrush\'s own installer', 'A ZBrush saját telepítőjével'),
                                   subtitle=T('Choose the ZBrush installer (.exe) you got from Maxon',
                                              'Válaszd ki a Maxontól kapott ZBrush telepítőt (.exe)'))
         self.pick_btn = Gtk.Button(label=T('Choose…', 'Kiválasztás…'), valign=Gtk.Align.CENTER)
@@ -110,17 +123,53 @@ class Window(Adw.ApplicationWindow):
         new.add(self.pick)
         box.append(new)
 
-        opts = Adw.PreferencesGroup()
+        opts = self.opts = Adw.PreferencesGroup()
         self.timeout = Adw.SwitchRow(title=T('Wait longer before "not responding"', 'Később jöjjön a „nem válaszol” ablak'),
                                      subtitle=T('GNOME waits 20 s instead of 5 s, for all programs',
                                                 'A GNOME 5 helyett 20 mp-et vár, minden programnál'))
         self.timeout.set_active(True)
         opts.add(self.timeout)
-        self.folders = Adw.SwitchRow(visible=False, title=T('Use my own folders', 'A saját mappáim használata'), subtitle=T(
-            'ZBrush can open and save in Desktop, Documents, Downloads and Pictures. Every program in Bottles can use them then.',
-            'A ZBrush megnyithat és menthet az Asztal, Dokumentumok, Letöltések és Képek mappában. Ezeket utána a Bottles minden programja eléri.'))
-        opts.add(self.folders)
+        self.access = Adw.ActionRow(title=T('Folders ZBrush can use', 'Mappák, amiket a ZBrush elérhet'), use_markup=False)
+        b = Gtk.Button(label=T('Choose…', 'Kiválasztás…'), valign=Gtk.Align.CENTER)
+        b.connect('clicked', self.show_folders)
+        self.access.add_suffix(b)
+        opts.add(self.access)
         box.append(opts)
+        return self.scrolled(box)
+
+    def page_folders(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        title = Gtk.Label(label=T('Folders ZBrush can use', 'Mappák, amiket a ZBrush elérhet'), wrap=True, justify=Gtk.Justification.CENTER)
+        title.add_css_class('title-1')
+        box.append(title)
+        box.append(Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, label=T(
+            'What is on can be read, changed and deleted by ZBrush and by every other program in Bottles. '
+            'Everything else stays closed to them. Network drives (NAS) can\'t be added.',
+            'Ami be van kapcsolva, azt a ZBrush és a Bottles összes többi programja olvashatja, módosíthatja és törölheti. '
+            'Minden más zárva marad előttük. Hálózati meghajtót (NAS) nem lehet hozzáadni.')))
+        self.folder_group = Adw.PreferencesGroup()
+        self.folder_rows = []
+        box.append(self.folder_group)
+        self.add_btn = Gtk.Button(label=T('Add a folder…', 'Mappa hozzáadása…'), halign=Gtk.Align.CENTER)
+        self.add_btn.connect('clicked', self.add_folder)
+        box.append(self.add_btn)
+        self.folder_note = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, visible=False)
+        box.append(self.folder_note)
+        self.save_btn = Gtk.Button(label=T('Save', 'Mentés'))
+        self.save_btn.add_css_class('suggested-action')
+        self.save_btn.connect('clicked', self.save_folders)
+        self.back_btn = Gtk.Button()
+        self.back_btn.connect('clicked', lambda *_: self.stack.set_visible_child_name(self.came_from))
+        both = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        for b in (self.back_btn, self.save_btn):
+            b.add_css_class('pill')
+            both.append(b)
+        box.append(both)
+        small = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, label=T(
+            'In ZBrush\'s Open and Save windows you can still pick a file anywhere: ZBrush gets only that one file.',
+            'A ZBrush Megnyitás és Mentés ablakában továbbra is bárhonnan választhatsz fájlt: a ZBrush csak azt az egyet kapja meg.'))
+        small.add_css_class('dim-label')
+        box.append(small)
         return self.scrolled(box)
 
     def page_work(self):
@@ -128,6 +177,14 @@ class Window(Adw.ApplicationWindow):
         self.work_title = Gtk.Label(label=T('Installing…', 'Telepítés…'))
         self.work_title.add_css_class('title-1')
         box.append(self.work_title)
+        self.bar = Gtk.ProgressBar(pulse_step=0.06)
+        self.elapsed = Gtk.Label()
+        for c in ('dim-label', 'numeric'):
+            self.elapsed.add_css_class(c)
+        live = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        live.append(self.bar)
+        live.append(self.elapsed)
+        box.append(live)
         self.step_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.step_box.add_css_class('boxed-list')
         box.append(self.step_box)
@@ -142,6 +199,7 @@ class Window(Adw.ApplicationWindow):
         self.end_btns = []
         for ev, label in (('start', T('Start ZBrush', 'ZBrush indítása')),
                           ('folder', T('Open ZBrush\'s folder', 'A ZBrush mappájának megnyitása')),
+                          ('access', T('Folders ZBrush can use…', 'Mappák, amiket a ZBrush elérhet…')),
                           ('back', T('Back', 'Vissza')), ('close', T('Close', 'Bezárás'))):
             b = Gtk.Button(label=label)
             b.add_css_class('pill')
@@ -174,7 +232,7 @@ class Window(Adw.ApplicationWindow):
                 f = d.open_finish(res)
             except GLib.Error:
                 return                          # cancelled
-            send(ev='install', exe=f.get_path(), timeout=self.timeout.get_active(), folders=self.folders.get_visible() and self.folders.get_active())
+            send(ev='check_exe', exe=f.get_path())      # answered with do_confirm_exe
         dlg.open(self, None, chosen)
 
     def on_end(self, _b, ev):
@@ -183,8 +241,88 @@ class Window(Adw.ApplicationWindow):
         elif ev == 'back':
             self.stack.set_visible_child_name('start')
             send(ev='recheck')
+        elif ev == 'access':
+            self.show_folders()
         else:
             send(ev=ev)
+
+    def show_folders(self, *_):
+        self.came_from = self.stack.get_visible_child_name()
+        self.want = {}
+        self.fill_folders()
+        self.set_note('')
+        self.stack.set_visible_child_name('folders')
+        send(ev='folders')                      # what it is now, answered with do_folders
+
+    def set_note(self, text):
+        self.folder_note.set_label(text)
+        self.folder_note.set_visible(bool(text))
+
+    def fill_folders(self):
+        """self.rows: what is saved; self.want: what the user has switched since then."""
+        for r in self.folder_rows:
+            self.folder_group.remove(r)
+        self.folder_rows = []
+        for r in self.rows:
+            sub = r['path'] + ('\n' + r['text'] if r['text'] else '')
+            row = Adw.SwitchRow(title=r['title'], subtitle=sub, use_markup=False, active=self.want.get(r['name'], r['on']))
+            row.set_sensitive(r['on'] or not r['why'])          # a refused folder can only be switched off
+            if r['why']:
+                row.add_prefix(Gtk.Image(icon_name=ICONS['warn'], css_classes=['warning']))
+            row.connect('notify::active', self.switched, r)
+            self.folder_group.add(row)
+            self.folder_rows.append(row)
+        self.changed()
+
+    def switched(self, row, _p, r):
+        self.want[r['name']] = row.get_active()
+        self.set_note('')
+        self.changed()
+
+    def changed(self):
+        self.want = {n: on for n, on in self.want.items() if any(r['name'] == n and r['on'] != on for r in self.rows)}
+        self.save_btn.set_sensitive(bool(self.want))
+        self.back_btn.set_label(T('Cancel', 'Mégse') if self.want else T('Back', 'Vissza'))
+
+    def add_folder(self, *_):
+        self.add_btn.set_sensitive(False)
+        self.set_note('')
+        send(ev='add_folder')
+
+    def save_folders(self, *_):
+        self.save_btn.set_sensitive(False)
+        send(ev='save_folders', want=self.want)
+
+    def do_folder_added(self, path, title, note):
+        self.add_btn.set_sensitive(True)
+        self.set_note(note)
+        if path:
+            old = next((r for r in self.rows if r['path'] == path), None)
+            if not old:
+                old = dict(name=path, path=path, title=title, on=False, usual=False, why=None, text='')
+                self.rows.append(old)
+            self.want[old['name']] = True
+            self.fill_folders()
+
+    def do_folders(self, rows, note, saved):
+        if saved:
+            self.want = {}
+        self.rows = rows + [r for r in self.rows if self.want.get(r['name']) and r['name'] not in [n['name'] for n in rows]]
+        self.fill_folders()
+        if note:
+            self.set_note(note)
+        on = ', '.join(r['title'] for r in rows if r['on'])
+        self.access.set_subtitle((T('Now: ', 'Most: ') + on) if on else T('Now: none. ZBrush works like this, too.', 'Most: egyik sem. A ZBrush így is működik.'))
+
+    def do_confirm_exe(self, exe, name, ok, text):
+        d = Adw.AlertDialog(heading=name, body=text)
+        d.add_response('no', T('Cancel', 'Mégse') if ok else 'OK')
+        if ok:
+            d.add_response('yes', T('Install', 'Telepítés'))
+            d.set_response_appearance('yes', Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response('no')
+        d.connect('response', lambda _d, r: r == 'yes' and send(ev='install', exe=exe, timeout=self.timeout.get_active()))
+        d.present(self)
 
     def confirm_uninstall(self, bottle):
         d = Adw.AlertDialog(heading=T('Remove the fixes?', 'Eltávolítsam a javításokat?'), body=T(
@@ -197,7 +335,7 @@ class Window(Adw.ApplicationWindow):
         d.present(self)
 
     def on_close(self, *_):
-        if not self.busy:
+        if not self.busy or FOLLOW:
             send(ev='close')
             return False
         d = Adw.AlertDialog(heading=T('Still working', 'Még dolgozom'), body=T(
@@ -222,12 +360,8 @@ class Window(Adw.ApplicationWindow):
             img.update_property([Gtk.AccessibleProperty.LABEL], [name])
             self.logos.append(img)
 
-    def do_checks(self, items, bottles, ready, folders):
+    def do_checks(self, items, bottles, ready):
         self.busy = False
-        self.folders.set_visible(folders['show'])
-        if not self.folders_known:              # later checks don't undo what the user chose
-            self.folders_known = True
-            self.folders.set_active(folders['on'])
         for r in self.check_rows:
             self.checks.remove(r)
         self.check_rows = []
@@ -283,7 +417,7 @@ class Window(Adw.ApplicationWindow):
                 row.add_suffix(rm)
             go = Gtk.Button(label=T('Repair', 'Javítás') if b['fixed'] else T('Apply fixes', 'Javítások telepítése'),
                             valign=Gtk.Align.CENTER, sensitive=ready)
-            go.connect('clicked', lambda _b, n=b['name']: send(ev='fix', bottle=n, timeout=self.timeout.get_active(), folders=self.folders.get_visible() and self.folders.get_active()))
+            go.connect('clicked', lambda _b, n=b['name']: send(ev='fix', bottle=n, timeout=self.timeout.get_active()))
             row.add_suffix(go)
             self.found.add(row)
             self.found_rows.append(row)
@@ -310,7 +444,7 @@ class Window(Adw.ApplicationWindow):
         return row
 
     def do_work(self, title, steps, fixes=()):
-        self.busy = True
+        self.busy, self.frac, self.since = True, None, time.monotonic()
         self.work_title.set_label(title)
         self.step_box.remove_all()
         self.steps = {}
@@ -329,7 +463,25 @@ class Window(Adw.ApplicationWindow):
             v.get_buffer().set_text('')
         self.stack.set_visible_child_name('work')
 
+    def tick(self):
+        """Something always moves while there is work, also when nobody knows how long it takes."""
+        if self.busy:
+            if self.frac is None:
+                self.bar.pulse()
+            else:
+                self.bar.set_fraction(self.frac)
+            s = int(time.monotonic() - self.since)
+            text = T('Working… ', 'Dolgozom… ') + f'{s // 60}:{s % 60:02d}'
+            if self.elapsed.get_label() != text:
+                self.elapsed.set_label(text)
+        return True
+
+    def do_progress(self, frac=None):
+        self.frac = frac
+
     def do_step(self, id, state, detail=''):
+        if state != 'run':
+            self.frac = None
         for row, icon, spin in self.steps[id]:
             row.set_subtitle(detail)
             spin.set_visible(state == 'run')

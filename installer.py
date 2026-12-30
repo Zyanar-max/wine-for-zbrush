@@ -5,7 +5,7 @@
   2. Pen pressure that dies after a modal dialog (wintab32.dll)
   3. Tearing at the top of the canvas while rotating (winex11.so)
   4. Native GNOME/KDE file dialogs for Open/Import/Save/Export (zbfiledlg)
-  5. Decimation Master: checks the native vcomp140 setup
+  5. All processor cores + Decimation Master: the right Microsoft vcomp140
   6. Optional: GNOME "not responding" warning after 20 s instead of 5 s
   7. ZBrush file icons (.ztl, .zpr, .zbp, .zmt...) and double-click to open in ZBrush
   8. GNOME message boxes ("Save changes before closing?" ...) instead of Wine's
@@ -23,6 +23,7 @@ FIX_RUNNER = 'soda-11.0-10-zbrush'
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = '.wine-for-zbrush.json'
 TAG = 'wine-for-zbrush'
+MAXON_MARK = '.maxon-setup.json'            # a bottle made by the Maxon App setup (maxon/), it has its own fixes
 
 # (file in runner, offset, original bytes, patched bytes)
 PATCHES = [
@@ -97,7 +98,7 @@ def find_zbrush_bottles(root):
     bdir = os.path.join(root, 'bottles')
     for name in sorted(os.listdir(bdir)):
         pf = os.path.join(bdir, name, 'drive_c', 'Program Files')
-        if not os.path.isdir(pf):
+        if not os.path.isdir(pf) or os.path.exists(os.path.join(bdir, name, MAXON_MARK)):
             continue
         for d in os.listdir(pf):
             if os.path.isfile(os.path.join(pf, d, 'ZBrush.exe')):
@@ -226,6 +227,73 @@ def ensure_dll_overrides(user_reg):
 def is_wine_builtin(path):
     with open(path, 'rb') as f:
         return b'Wine builtin DLL' in f.read(0x100)
+
+
+# ---- 5: all processor cores ----------------------------------------------------------------
+
+# vcomp140.dll shares ZBrush's work between the processor cores. Measured under Wine: 14.13 uses all of
+# them, 14.40 and 14.51 only ONE, and those are what a new Visual C++ installs. ZBrush brings a 14.13
+# along for its PolyGroupIt plugin; next to ZBrush.exe it wins over the one in system32.
+VCOMP, VCOMP_LAST_GOOD = 'vcomp140.dll', (14, 13)
+
+
+def dll_version(path):
+    """(major, minor, build, revision) of a 64-bit DLL that isn't Wine's own, or None."""
+    try:
+        with open(path, 'rb') as f:
+            d = f.read()
+        machine = struct.unpack_from('<H', d, struct.unpack_from('<I', d, 60)[0] + 4)[0]
+        i = d.find(b'\xbd\x04\xef\xfe')
+        if machine != 0x8664 or i < 0 or b'Wine builtin DLL' in d[:0x100]:
+            return None
+        hi, lo = struct.unpack_from('<II', d, i + 8)
+    except (OSError, struct.error):
+        return None
+    return hi >> 16, hi & 0xffff, lo >> 16, lo & 0xffff
+
+
+def good_vcomp(path):
+    v = dll_version(path)
+    return bool(v) and (14, 0) <= v[:2] <= VCOMP_LAST_GOOD
+
+
+def find_good_vcomp(zdir):
+    """The good copy that ZBrush itself brings along."""
+    for d, _dirs, files in sorted(os.walk(zdir)):
+        for f in files:
+            if f.lower() == VCOMP and d != zdir and good_vcomp(os.path.join(d, f)):
+                return os.path.join(d, f)
+    return None
+
+
+def fix_vcomp(zdir, sys32, state):
+    """Returns (all cores are used, version text, True if something was changed)."""
+    own = os.path.join(zdir, VCOMP)
+    now = own if os.path.exists(own) else os.path.join(sys32, VCOMP)
+    text = '.'.join(map(str, (dll_version(now) or ('?',))[:2]))
+    if good_vcomp(now):
+        return True, text, False
+    src = find_good_vcomp(zdir)
+    if not src:
+        return False, text, False
+    if os.path.exists(own) and not os.path.exists(own + '.orig'):
+        shutil.copy2(own, own + '.orig')
+    shutil.copy2(src, own + '.new')
+    os.replace(own + '.new', own)
+    state['vcomp'] = zdir
+    return True, text, True
+
+
+def uninstall_vcomp(state):
+    zdir = state.pop('vcomp', None)
+    own = os.path.join(zdir, VCOMP) if zdir else ''
+    if not zdir or not os.path.exists(own):
+        return
+    if os.path.exists(own + '.orig'):
+        os.replace(own + '.orig', own)
+    else:
+        os.unlink(own)
+    ok('the bottle\'s own vcomp140.dll is used again')
 
 
 # ---- desktop integration (icons, double-click) ----------------------------
@@ -369,20 +437,8 @@ def refresh_open_folders():
                          start_new_session=True)
 
 
-def install_desktop(root, bottle, bdir):
-    zdata = glob.glob(os.path.join(bdir, 'drive_c', 'Program Files', '*', 'ZData'))
-    zdata = [z for z in zdata if os.path.isfile(os.path.join(os.path.dirname(z), 'ZBrush.exe'))]
-    program = find_program(os.path.join(bdir, 'bottle.yml'))
-    if not zdata or not program:
-        if not zdata:
-            warn('ZBrush\'s ZData folder not found, skipped. Is ZBrush installed completely?')
-        else:
-            warn('ZBrush could not be added to the bottle\'s program list, skipped. Add it by hand: open the')
-            warn('bottle in Bottles -> Add Shortcuts... -> choose ZBrush.exe, close Bottles, run this script again.')
-        return
-    zdata = zdata[0]
-
-    # file types
+def install_file_types(zdata):
+    """The file types and ZBrush's own icons for them. zdata: ZBrush's ZData folder."""
     mime_dir = os.path.join(DATA, 'mime', 'packages')
     os.makedirs(mime_dir, exist_ok=True)
     with open(os.path.join(mime_dir, 'wine-for-zbrush.xml'), 'w') as f:
@@ -426,6 +482,20 @@ def install_desktop(root, bottle, bdir):
         open(os.path.join(d, 'wine-for-zbrush.png'), 'wb').write(app_icon[size])
     for t in filter(None, (os.path.join(DATA, 'icons', 'hicolor'), theme_root)):
         subprocess.run(['gtk-update-icon-cache', '-f', '-t', t], capture_output=True)
+
+
+def install_desktop(root, bottle, bdir):
+    zdata = glob.glob(os.path.join(bdir, 'drive_c', 'Program Files', '*', 'ZData'))
+    zdata = [z for z in zdata if os.path.isfile(os.path.join(os.path.dirname(z), 'ZBrush.exe'))]
+    program = find_program(os.path.join(bdir, 'bottle.yml'))
+    if not zdata or not program:
+        if not zdata:
+            warn('ZBrush\'s ZData folder not found, skipped. Is ZBrush installed completely?')
+        else:
+            warn('ZBrush could not be added to the bottle\'s program list, skipped. Add it by hand: open the')
+            warn('bottle in Bottles -> Add Shortcuts... -> choose ZBrush.exe, close Bottles, run this script again.')
+        return
+    install_file_types(zdata[0])
 
     # double-click: files/wine-for-zbrush-open.sh with this bottle's values filled in
     flatpak = '/.var/app/com.usebottles.bottles/' in root
@@ -880,13 +950,23 @@ def install(root, bottle):
     set_inproc_server(system_reg, 'zbfiledlg.dll')
     ok('Open/Import/Save/Export now use the desktop file chooser')
 
-    say('\n5. Decimation Master (native vcomp140)')
+    say('\n5. All processor cores + Decimation Master (Microsoft vcomp140)')
     vcomp = os.path.join(sys32, 'vcomp140.dll')
     if os.path.exists(vcomp) and not is_wine_builtin(vcomp):
         ok('Microsoft vcomp140.dll is present')
     else:
         warn('Microsoft vcomp140.dll is missing. In Bottles open the bottle -> Dependencies ->')
         warn('install "vcredist2019" (Visual C++ 2015-2022), then run this script again.')
+    zdir = zbrush_dir(bdir)
+    if zdir:
+        good, version, new = fix_vcomp(zdir, sys32, state)
+        save()
+        if new:
+            ok(f'vcomp140 {version} uses only one processor core under Wine: ZBrush now uses its own good copy')
+        elif good:
+            ok(f'vcomp140 {version} uses all processor cores')
+        else:
+            warn(f'vcomp140 {version} may use only one processor core, and ZBrush has no better copy: rotating big models can be slow')
     user_reg = os.path.join(bdir, 'user.reg')
     changed = ensure_dll_overrides(user_reg)
     ok('DLL overrides set to native,builtin: ' + (', '.join(changed) if changed else 'already correct'))
@@ -963,6 +1043,7 @@ def uninstall(root, bottle):
             os.unlink(p)
     ok('Wine file dialogs restored')
     uninstall_msgbox(bdir, state)
+    uninstall_vcomp(state)
     remove_dock(yml, state)
     uninstall_fsync(yml, state)
     uninstall_menu(state)
@@ -997,6 +1078,8 @@ def main():
         bottle = found[0]
     if not os.path.isfile(os.path.join(root, 'bottles', bottle, 'bottle.yml')):
         die(f'bottle "{bottle}" not found in {root}/bottles')
+    if os.path.exists(os.path.join(root, 'bottles', bottle, MAXON_MARK)):
+        die(f'bottle "{bottle}" belongs to the Maxon App setup. Use "Repair" there (app menu: Maxon App: repair or remove).')
     say(f'Bottle: {bottle}  ({root})')
 
     running = bottle_processes(os.path.join(root, 'bottles', bottle))

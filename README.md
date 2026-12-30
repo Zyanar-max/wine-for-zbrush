@@ -22,7 +22,7 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 | 2 | Pen pressure stops working after a dialog (e.g. Import) | Wine patch (wintab32) |
 | 3 | Tearing near the top of the canvas while rotating | Wine patch (winex11) |
 | 4 | Ugly Windows-style Open/Import/Save/Export windows | Uses your desktop's own file chooser (GNOME/KDE) |
-| 5 | Decimation Master hangs at ~90% or crashes | Checks for Microsoft `vcomp140` and the DLL override |
+| 5 | Decimation Master hangs at ~90% or crashes, or big models rotate slowly because ZBrush uses only **one** processor core | Checks for Microsoft `vcomp140` and the DLL override. If its version uses only one core under Wine, ZBrush gets the good copy it brings along itself |
 | 6 | *"ZBrush is not responding"* after 5 s while loading | GNOME waits 20 s instead, for all programs (on by default in the setup window, can be switched off) |
 | 7 | ZBrush files (.ztl, .zpr, .zbp, .zmt, .zsc…) show a blank page and don't open | ZBrush's own file icons, and double-click opens them in ZBrush. If an open folder still shows blank pages, refresh the file manager (F5) |
 | 8 | Message boxes (*"Save changes before closing?"*) look like Windows 95 | GNOME message boxes, centered on ZBrush |
@@ -33,20 +33,66 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 
 ## Install: the setup window
 
-1. Download and unpack the release zip, and double-click **Install Wine for ZBrush** (the blue icon). It is a tiny program that only starts `setup.py`; its source is in `src/launcher`. In a terminal: `sh setup.sh`.
+1. Download the release zip only from this GitHub page (to check it, see [Is the zip the original one?](#is-the-zip-the-original-one)), unpack it, and double-click **Install Wine for ZBrush** (the blue icon). It is a tiny program that only starts `setup.py`; its source is in `src/launcher`. In a terminal: `sh setup.sh`.
 2. Whatever is missing gets installed: Flatpak (asks for your password) and [Bottles](https://usebottles.com) from Flathub (a big download). For Bottles you choose *Only me* (no password) or *Everyone* on this computer. What you already have is skipped.
-3. Choose ZBrush's Windows installer (`.exe`). The window downloads the right Wine version, creates a bottle, installs Visual C++, opens ZBrush's own installer for you to click through, and applies all the fixes above. A list shows how each fix went, and it stays on the last page.
+3. Under *New ZBrush* choose one of the two ways:
+   - **With the Maxon App** (newer ZBrush versions come only from there): see [below](#zbrush-from-the-maxon-app).
+   - **With ZBrush's own installer** (`.exe`), if you have one. The window downloads the right Wine version, creates a bottle, installs Visual C++, opens ZBrush's own installer for you to click through, and applies all the fixes above. A list shows how each fix went, and it stays on the last page.
 4. Start ZBrush from the app menu, and turn on **Preferences → Tablet → Use Tablet** (see [below](#set-these-in-zbrush-yourself-after-installing)).
 
 The first page also checks your computer. If SELinux would block Wine, *Allow…* fixes it; if the memory limit is low, *Set…* raises it. Both ask for your password.
+
+**Folders ZBrush can use:** *Choose…* on the first page (or the button on the last page) opens a list. Switch Desktop, Documents, Downloads and Pictures on or off, or add your own folder, then click *Save*. At first nothing is added. What is on can be read, changed and deleted by every program in Bottles, not only by ZBrush. Network drives (NAS), your whole home folder, hidden folders and system folders can't be added. You can come back and change it any time.
+
+The setup can't check whether the installer you choose is genuine; only the tested version of the Maxon App is recognised by its checksum. Use only what you downloaded from maxon.net yourself.
 
 The window is in English or Hungarian; you can switch at the top left.
 
 It also finds a ZBrush you already have in Bottles, and can **repair** it (e.g. after a Bottles update) or **remove** the fixes.
 
-**ZBrush and its license are not included.** You need Maxon's own installer and your own valid license. Maxon's Linux app is command-line only and didn't work together with ZBrush in Wine when I tried it (December 2026), so you have to take care of activating your license yourself; this package doesn't touch it.
+**The Maxon App, ZBrush and its license are not included.** You need Maxon's own installer and your own valid license. You sign in and activate the license yourself, in Maxon's own windows; you type your password into Maxon's own page, and this package doesn't handle it or touch the license.
+
+**What passes through this package when you sign in (only if you install with the Maxon App):** the Maxon App, its background service and ZBrush send their web requests through the package's small `winhttp.dll`, because it repairs two things in them that Wine gets wrong. These requests include your sign-in token (not your password). The DLL doesn't store, log or send it anywhere else, and it doesn't change the encryption (HTTPS) or its checks. The source is in `src/winhttp`. The Maxon App keeps you signed in with data in the bottle; Wine protects such data less than Windows does, so don't run programs you don't trust in Bottles.
+
+### ZBrush from the Maxon App
+
+*New in 2.1: fully tested on one computer so far (the workstation [below](#tested-on)).*
+
+1. Click *Continue…* next to **With the Maxon App**. A second window opens. It lists everything it is going to do, and nothing starts until you click *Install*.
+2. Download the **Windows** version of the Maxon App from [Maxon's page](https://www.maxon.net/en/downloads) (there is a button for it) and choose the downloaded file, wherever you saved it. The setup never downloads the Maxon App for you.
+3. Click *Install*. It makes a separate bottle called `Maxon` with its own copy of Wine, downloads **Microsoft WebView2** from microsoft.com (about 300 MB; the Maxon App's window is drawn with it), and opens Maxon's own installer for you to click through.
+4. Start the Maxon App, sign in, and install ZBrush in it as on Windows. A window opens by itself: it shows the download and the installation, then puts the fixes on ZBrush one by one and says what each of them did. This window only shows what happens; you control the installation in the Maxon App. Updates work the same way.
+5. Start ZBrush from the app menu, the dock or the Maxon App.
+
+![The setup window installs the Maxon App](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/maxon-app-setup.png)
+
+![The Maxon App installs ZBrush, and the window shows it](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-from-maxon-app.png)
+
+![ZBrush 2026.2.1 on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
+
+What it fixes in the Maxon App: sign-in and license requests, the window that stays white or black, its place inside its frame, and the icons in the dock. While ZBrush runs, the Maxon App is minimised after 8 seconds without use, so it doesn't take power from ZBrush; click it and it's back.
+
+A ZBrush you already have in another bottle is not touched, and it keeps the double-click on ZBrush files. If you have none, the ZBrush from the Maxon App gets it.
+
+**Repair or remove:** *Maxon App: repair or remove* in the app menu. *Repair* works in the same bottle, so your license stays. *Remove* takes away the menu entries, the icons and this program; the bottle with the Maxon App and ZBrush stays until you delete it in Bottles.
 
 If something goes wrong, the log is `~/.cache/wine-for-zbrush-setup.log`.
+
+### Is the zip the original one?
+
+The release page shows the zip's SHA-256 checksum, and the `.sha256` file next to the zip contains it too. If you want to check your download, open a terminal in the folder with both files and run `sha256sum -c wine-for-zbrush-2.1.3.zip.sha256`. It must say `OK`. This is optional.
+
+### What this package doesn't protect you from
+
+The Bottles Flatpak keeps Windows programs away from most of your files, but it isn't complete protection. Worth knowing:
+
+- **Nothing scans your downloads.** Linux has no built-in counterpart of Windows Defender or SmartScreen. ZBrush plugins are programs: get them only from sources you trust. A brush, an alpha or a picture is never an `.exe`, `.scr`, `.bat`, `.lnk` or `.msi`.
+- **Internet:** ZBrush, its plugins and every other program in Bottles can go online. A normal firewall setup only filters connections coming in, not these.
+- **The folders you allow:** a harmful program in Bottles could read, change, delete or send the files in them. Don't keep invoices, IDs or passwords there, and have a backup Bottles can't reach.
+- **X11:** a running program can see the keyboard, the clipboard and the screen, also of your other programs.
+- **SELinux:** if you clicked *Allow…*, one rule (`selinuxuser_execmod`) is looser for all programs you start, not only for Wine. SELinux itself stays on. Undo: `sudo setsebool -P selinuxuser_execmod 0`, but then Wine may not start.
+- **WebView2 (only with the Maxon App):** it's downloaded from microsoft.com over HTTPS. It's always the newest version, so the setup can't compare it with a checksum known in advance.
+- **The checksum above** shows that the download is intact. It can't help if somebody takes over the GitHub page and replaces both files.
 
 ## By hand: `install.sh`
 
@@ -133,6 +179,7 @@ This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, 
 - Copies the patched `wintab32.dll` into the bottle's `system32` (the original is kept as `wintab32.dll.orig`).
 - Installs `zbfiledlg.dll` and `zbfiledlg.py` into `system32` and registers them for the Windows *FileOpenDialog / FileSaveDialog* (`system.reg`; a backup is saved as `system.reg.bak-wine-for-zbrush`).
 - Sets `vcomp140`/`vcomp120`/`vcomp110`/`vcomp100` to `native,builtin` in `user.reg`.
+- Checks the version of `vcomp140.dll`: measured under Wine, 14.13 uses all processor cores, 14.40 and 14.51 only one. If it is newer than 14.13, the 14.13 from ZBrush's own PolyGroupIt plugin is copied next to `ZBrush.exe`. Uninstalling removes it again. No Microsoft file is in this package.
 - Puts `comdlg32.dll` and `tbmsgbox.py` next to `ZBrush.exe`, sets `comdlg32` to `native,builtin` for ZBrush.exe only (`AppDefaults\ZBrush.exe\DllOverrides` in `user.reg`; a backup is saved as `user.reg.bak-wine-for-zbrush`) and takes `comdlg32` off the `KnownDLLs` list in `system.reg` (otherwise Wine always loads its own).
 - File types `application/x-zbrush-tool` (.ztl), `application/x-zbrush-project` (.zpr) and `application/x-zbrush-file` (.zbp, .zmt, .zsc and the other ZBrush types, the same ones ZBrush registers on Windows), with icons taken from ZBrush's own `ZData/*_extension_icons.ico` (in `~/.local/share/icons/hicolor`, plus your icon theme if it lives in `~/.local/share/icons`, e.g. Papirus). Also a hidden "ZBrush" handler (`wine-for-zbrush-open.desktop` + `~/.local/bin/wine-for-zbrush-open`) that opens double-clicked files in the bottle. If ZBrush is already running, the file is loaded into it, like on Windows. Bottles (Flatpak) runs every launch in its own sandbox with its own wineserver, so a second ZBrush can't see the first one, and the two break each other. The handler therefore starts the second ZBrush inside the running one's sandbox (`flatpak enter`); it hands the file over and exits. Files must be in a folder the bottle can see. If a file isn't, you get a notification (*"ZBrush can't see this file"*) instead of ZBrush's *"Unable to open"*. To give Bottles access to a folder, use Flatseal or e.g. `flatpak override --user --filesystem=xdg-desktop com.usebottles.bottles` (your Desktop folder only).
 - Menu entries that start ZBrush from this bottle get `Exec=` pointing to `~/.local/bin/wine-for-zbrush-open` (a backup is saved next to them as `*.bak-wine-for-zbrush`), so a second ZBrush can't be started by accident. If there's none: a "ZBrush" menu entry (`wine-for-zbrush.desktop`).
@@ -143,6 +190,14 @@ This restores the old runner, the original `wintab32.dll`, Wine's file dialogs, 
 - About 6 seconds after installing the icons, sets the permissions of your ZBrush files in Home, Desktop, Documents, Downloads and Pictures (not in subfolders) to what they already are. That makes an open file manager window show the new icons. Contents and dates don't change.
 - SELinux: `install.sh` only checks it. The setup window can turn on `selinuxuser_execmod` for you, but only if you click *Allow* and enter your password.
 - Memory limit: some systems (e.g. Rocky 9) allow a program only 65530 memory areas, and ZBrush can crash with big models. In the setup window you can choose `vm.max_map_count` (*Default* 65530, *Medium*, *High*, *Highest*); it's changed only if you click *Set* and enter your password. It is not an amount of RAM, so *High* is fine on small computers too. To undo it, choose *Default*; that also deletes `/etc/sysctl.d/90-wine-for-zbrush.conf`. How much RAM ZBrush itself uses is set in ZBrush: *Preferences → Mem*. `install.sh` doesn't touch it.
+
+The Maxon App way changes only its own things:
+
+- The bottle **Maxon** and the runner **soda-11.0-10-maxon** (hard links again, no extra space). It has the 3 patches above and 7 more places in `winex11.so`, listed with their checksums in `maxon/files/patches.json`; the source of the added code is in `src/winex11`. DXVK 3.1.1 is downloaded by Bottles if it's missing.
+- `winhttp.dll` (source: `src/winhttp`) next to `Maxon.exe`, Maxon's service and `ZBrush.exe`. It repairs two kinds of web requests that Wine sends differently than Windows ([Wine bug 61095](https://bugs.winehq.org/show_bug.cgi?id=61095), [61096](https://bugs.winehq.org/show_bug.cgi?id=61096)), and redraws the Maxon App's page. It saves nothing and sends nothing anywhere else.
+- Registry settings of that bottle (backups: `system.reg.bak-maxon`, `user.reg.bak-maxon`), and next to each `ZBrush.exe` the same files as above. No file of Maxon is changed.
+- A copy of this package in `~/.local/share/wine-for-zbrush/app`: the menu entries start that, so you can delete the downloaded folder.
+- Menu entries, icons, file types (only if no other ZBrush has them) and a link in `~/Applications` to each ZBrush version.
 
 ### The Wine bugs
 
@@ -175,15 +230,15 @@ ZBrush is packed and looks its Windows functions up at run time, so the DLL make
 | Display | 2 × 4K (3840 × 2160) 60 Hz | 1920 × 1080 |
 | Tablet | Xencelabs Pen Tablet Medium + Quick Keys (wireless dongle) | Xencelabs Pen Tablet Medium + Quick Keys (wireless dongle), the same one |
 | OS | Rocky Linux 9.8 and 9.9 | Rocky Linux 9.9 |
-| Tested kernels | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1 | 5.14.0-741.38.1 |
+| Tested kernels | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1, 741.38.1 | 5.14.0-741.38.1 |
 | Desktop | GNOME 40.10 on **X11** | GNOME 40.10 on **X11** |
-| ZBrush | 2023.2 (perpetual) | 2023.2 |
-| Bottles | 67.12 (Flatpak) | 67.12 (Flatpak) |
-| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush` | soda-11.0-10 → `soda-11.0-10-zbrush` |
+| ZBrush | 2023.2 (perpetual), and 2026.2.1 from the Maxon App | 2023.2 |
+| Bottles | 67.12 and 67.13 (Flatpak) | 67.12 (Flatpak) |
+| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` | soda-11.0-10 → `soda-11.0-10-zbrush` |
 | DXVK / VKD3D-Proton | 3.1.1 / 3.0.1 | 3.1.1 / 3.1 |
 | Synchronization | fsync | fsync |
-| Installed with | `install.sh` | the setup window, from scratch |
-| What was tested | daily work in ZBrush | the setup from scratch, and that ZBrush starts and asks for its license |
+| Installed with | 2023.2: `install.sh`; Maxon App and 2026.2.1: the setup window, from scratch | the setup window, from scratch |
+| What was tested | 2023.2: daily work; Maxon App: setup, sign-in and license; 2026.2.1: rotating, pen pressure, saving, Decimation Master | the setup from scratch, and that ZBrush starts and asks for its license |
 
 **Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. RHEL itself, AlmaLinux and KDE haven't been tested either. Wayland (XWayland) and other distros aren't supported. In the setup window, installing Flatpak (it was already there on both computers) and installing Bottles for *Everyone* haven't been tried on a real system yet.
 
@@ -193,11 +248,15 @@ The penguin in the setup window is Tux, by Larry Ewing (lewing@isc.tamu.edu) and
 
 ## Good to know
 
-- **Bottles can't see all your folders.** By default the Bottles Flatpak has no access to Documents, Downloads or the Desktop, so double-clicking a ZBrush file there only shows a notification. Give it access to a folder with Flatseal, or e.g. `flatpak override --user --filesystem=xdg-documents com.usebottles.bottles`. Open and Save inside ZBrush work everywhere. The setup window does this for Desktop, Documents, Downloads and Pictures if *Use my own folders* is on (then every program in Bottles can use them; undo it in Flatseal). In a folder Bottles can't see, a file saved without its extension used to end up hidden as `.xdp-NAME.ztl-XXXX` in that folder; now the dialog asks you to save once more with the full name. If you miss a file from an earlier version, press Ctrl+H in the folder and rename it.
+- **Bottles can't see all your folders.** By default the Bottles Flatpak has no access to Documents, Downloads or the Desktop, so double-clicking a ZBrush file there only shows a notification. Give it access to a folder in the setup window (*Folders ZBrush can use*), with Flatseal, or e.g. `flatpak override --user --filesystem=xdg-documents com.usebottles.bottles`. Open and Save inside ZBrush work everywhere. Every program in Bottles can use the folders you allow. In a folder Bottles can't see, a file saved without its extension used to end up hidden as `.xdp-NAME.ztl-XXXX` in that folder; now the dialog asks you to save once more with the full name. If you miss a file from an earlier version, press Ctrl+H in the folder and rename it.
 - ***"WinTab: Tablet Services Not Available"*** at start only means that no pen tablet is connected. Click OK.
 
 ## Known limitations
 
+- **Maxon App, license:** if you install the Maxon App again from scratch, you have to assign your license to this PC again. Installing or updating ZBrush inside the same Maxon App is not affected. Release the license in the old Maxon App before you delete it.
+- **Maxon App, start:** the desktop can stutter for a few seconds while the Maxon App's window opens. After that it's smooth.
+- **Maxon App, download size:** the window can show 0 MB while ZBrush is being downloaded. The Maxon App shows the real progress.
+- **Maxon App, version:** tested with Maxon App 2027.1.1 and ZBrush 2026.2.1. ZBrush 2027.1.1 was installed on the T495 and got all the fixes, but how it works in use isn't confirmed yet. 2024 and 2025 haven't been tried. Other versions are allowed, but the window tells you they weren't tested. A Maxon App update can need new fixes.
 - X11 only, and made for the RHEL 9 family (see the top of this page).
 - The open dialog starts in *Recent* instead of the last folder (the GNOME portal on older systems ignores the start folder).
 - The patches only work with **soda-11.0-10**. Other runners are refused (the script checks).

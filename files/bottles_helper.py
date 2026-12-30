@@ -34,13 +34,14 @@ def main(action, *args):
             last[0] = time.time()
             emit(frac=min(1.0, received_size / total_size))
 
-    if action == 'runner':
+    if action in ('runner', 'dxvk'):
         name = args[0]
-        if name not in m.runners_available or 'again' in args:
-            r = m.component_manager.install('runner', name, func=progress)
+        there = lambda: name in getattr(m, {'runner': 'runners_available', 'dxvk': 'dxvk_available'}[action])
+        if not there() or 'again' in args:
+            r = m.component_manager.install(action, name, func=progress)
             if not r.ok:
                 return emit(ok=False, msg=str(r.message or 'download failed'))
-        return emit(ok=name in m.runners_available, msg='')
+        return emit(ok=there(), msg='')
 
     if action == 'dependency':
         bottle, name = args

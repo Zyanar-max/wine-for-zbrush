@@ -98,7 +98,7 @@ flatpak*)
     app=${CLI##* }
     if ! flatpak run --command=test "$app" -r "$(realpath -- "$1")" 2>/dev/null; then
         notify "ZBrush can't see this file" \
-            "$(basename -- "$1") is in a folder Bottles has no access to. Move it to a drive or folder Bottles can see, or give Bottles access to this folder (Flatseal)."
+            "$(basename -- "$1") is in a folder Bottles has no access to. Move it to a drive or folder Bottles can see, or allow this folder in the setup window (Install Wine for ZBrush) or in Flatseal."
         exit 1
     fi
     ;;
@@ -112,6 +112,7 @@ runner=$(readlink "/proc/$zpid/exe")
 runner=${runner%/lib/wine/*}
 
 set -- env WINEPREFIX="$PREFIX" WINEARCH=win64 WINEDEBUG=-all \
+    LANG="$(getenv LANG)" LC_ALL="$(getenv LC_ALL)" \
     WINEFSYNC="$(getenv WINEFSYNC)" WINEESYNC="$(getenv WINEESYNC)" \
     DISPLAY="$(getenv DISPLAY)" LD_LIBRARY_PATH="$(getenv LD_LIBRARY_PATH)" \
     WINEDLLOVERRIDES="$(getenv WINEDLLOVERRIDES)" \

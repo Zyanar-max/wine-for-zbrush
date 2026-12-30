@@ -4,21 +4,23 @@
 Checks the computer, creates a Bottles bottle, runs ZBrush's own Windows installer in it and applies
 the fixes (installer.py). The window itself is files/setup_ui.py, drawn by the Bottles Flatpak.
 """
-import base64, fcntl, json, os, queue, re, shutil, subprocess, sys, threading, time
+import base64, fcntl, json, mmap, os, queue, re, shutil, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import folders as F
 import installer as I
 
 APP = I.FLATPAK_ID
-HU = os.environ.get('LC_ALL', os.environ.get('LC_MESSAGES') or os.environ.get('LANG', '')).lower().startswith('hu')
+HU = (os.environ.get('WFZ_LANG') or os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG', '')).lower().startswith('hu')
 LOG = os.path.join(os.path.expanduser(os.environ.get('XDG_CACHE_HOME', '~/.cache')), 'wine-for-zbrush-setup.log')
 SELINUX_CMD = 'sudo setsebool -P selinuxuser_execmod 1'
 FLATHUB = 'https://dl.flathub.org/repo/flathub.flatpakrepo'
 MAPS = 1048576                                  # what Fedora and Arch use; older kernels' own value is 65530
 MAPS_CHOICES = ((65530, 'Default', 'Alap'), (262144, 'Medium', 'Közepes'), (MAPS, 'High, recommended', 'Magas, ajánlott'),
                 (2147483642, 'Highest', 'Legnagyobb'))      # the last one is SteamOS' value
+FOLDER_EVENTS = ('folders', 'add_folder', 'save_folders')
 MAPS_FILE = '/etc/sysctl.d/90-wine-for-zbrush.conf'
 SERVICES = {'services.exe', 'winedevice.exe', 'plugplay.exe', 'svchost.exe', 'rpcss.exe', 'lsass.exe',
             'explorer.exe', 'conhost.exe', 'tabtip.exe', 'rundll32.exe', 'wineserver', 'start.exe', 'winedbg.exe'}
@@ -30,6 +32,23 @@ def T(en, hu):
 
 class Failed(Exception):
     pass
+
+
+def UNCHECKED():
+    return T('I can\'t check if this file is genuine. Only use one you downloaded from maxon.net yourself.',
+             'Nem tudom ellenőrizni, hogy eredeti-e. Csak olyat használj, amit te töltöttél le a maxon.net-ről!')
+
+
+def exe_info(path):
+    """ProductName and ProductVersion of a Windows program, or None if it isn't one."""
+    with open(path, 'rb') as f:
+        if f.read(2) != b'MZ': return None
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as d:
+            out = []
+            for key in ('ProductName', 'ProductVersion'):
+                k = key.encode('utf-16le') + b'\0\0'; i = d.find(k, 0, 64 << 20)
+                out.append(d[i + len(k):i + len(k) + 120].decode('utf-16le', 'replace').lstrip('\0').split('\0')[0].strip() if i >= 0 else '')
+    return out
 
 
 def bottles_flatpak():
@@ -59,6 +78,28 @@ def wine_processes(bdir):
         except OSError:
             continue
     return found
+
+
+def folder_size(path):
+    total = 0
+    for d, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(d, f)).st_size
+            except OSError:
+                pass                            # an installer renames and deletes files meanwhile
+    return total
+
+
+def zbrush_size(program_files):
+    """Bytes in every "...ZBrush..." folder of Program Files."""
+    names = os.listdir(program_files) if os.path.isdir(program_files) else ()
+    return sum(folder_size(os.path.join(program_files, n)) for n in names if 'zbrush' in n.lower())
+
+
+def size_text(size):
+    text = f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{size / 1e6:.0f} MB'
+    return text.replace('.', ',') if HU else text
 
 
 def message(text):
@@ -222,9 +263,10 @@ def only_one():
 
 
 class Setup:
-    def __init__(self):
+    def __init__(self, follow=False):
+        """follow: only shows work that another program does, so the window may be closed at any time."""
         self.ui = subprocess.Popen(
-            ['flatpak', 'run', '--env=WFZ_LANG=' + ('hu' if HU else 'en'), '--command=python3', APP, '-c',
+            ['flatpak', 'run', '--env=WFZ_LANG=' + ('hu' if HU else 'en'), '--env=WFZ_FOLLOW=' + '1' * follow, '--command=python3', APP, '-c',
              open(os.path.join(HERE, 'files', 'setup_ui.py'), encoding='utf-8').read()],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8')
         self.lock = threading.Lock()
@@ -339,10 +381,8 @@ class Setup:
                 bdir = os.path.join(root, 'bottles', name)
                 bottles.append(dict(name=name, program=os.path.basename(I.zbrush_dir(bdir)),
                                     fixed=os.path.exists(os.path.join(bdir, I.STATE))))
-        own = subprocess.run(['flatpak', 'override', '--user', '--show', APP], capture_output=True, text=True).stdout
-        # whoever has already chosen folders for Bottles keeps that choice, unless they turn this on
-        self.tell('checks', items=items, bottles=bottles, ready=ready,
-                  folders=dict(show=bool(self.hidden_folders()), on='filesystems=' not in own))
+        self.tell('checks', items=items, bottles=bottles, ready=ready)
+        self.tell_folders()
 
     # ---- running things
     def run(self, cmd, stdin=None, on_line=None):
@@ -375,6 +415,7 @@ class Setup:
                 return False
             if 'frac' in m:
                 self.tell('step', id=step, state='run', detail=f'{m["frac"] * 100:.0f}%')
+                self.tell('progress', frac=m['frac'])
             else:
                 result.update(m)
             return True
@@ -404,25 +445,52 @@ class Setup:
                     break
                 time.sleep(1)
 
-    # ---- the user's folders
-    def hidden_folders(self):
-        """The usual folders Bottles can't use: [flatpak name]."""
-        out = []
-        for name, var in (('xdg-desktop', 'DESKTOP'), ('xdg-documents', 'DOCUMENTS'), ('xdg-download', 'DOWNLOAD'),
-                          ('xdg-pictures', 'PICTURES')):
-            path = subprocess.run(['xdg-user-dir', var], capture_output=True, text=True).stdout.strip() \
-                if shutil.which('xdg-user-dir') else ''
-            if path and os.path.isdir(path) and os.path.realpath(path) != os.path.realpath(os.path.expanduser('~')):
-                r = subprocess.run(['flatpak', 'info', '--file-access=' + path, APP], capture_output=True, text=True)
-                if r.returncode == 0 and r.stdout.strip() != 'read-write':
-                    out.append(name)
-        return out
+    # ---- the folders Bottles can use (folders.py)
+    def folder_text(self, why):
+        return {'network': T('This is on a network drive (NAS). Bottles never gets those.', 'Ez hálózati meghajtón (NAS) van. Olyat a Bottles sosem kap.'),
+                'contains': T('There is a network drive (NAS) inside this folder. Choose a smaller folder.', 'Ebben a mappában egy hálózati meghajtó (NAS) is van. Válassz szűkebb mappát.'),
+                'whole': T('This is too much: all your files, or all drives. Choose one folder in it.', 'Ez túl sok: az összes fájlod vagy az összes meghajtó. Válassz benne egy mappát.'),
+                'hidden': T('Hidden folders hold passwords and settings, so Bottles can\'t get them.', 'A rejtett mappákban jelszavak és beállítások vannak, ezért ezt nem kaphatja meg.'),
+                'system': T('This folder belongs to the system.', 'Ez a rendszer mappája.'),
+                'name': T('Flatpak can\'t use a folder with : ; or \\ in its name.', 'A Flatpak nem tud olyan mappát használni, aminek a nevében : ; vagy \\ van.'),
+                'missing': T('This folder is not there now.', 'Ez a mappa most nincs meg.')}.get(why, '')
 
-    def allow_folders(self):
-        names = self.hidden_folders()
-        if names:
-            self.log('Folders Bottles can use from now on: ' + ', '.join(names))
-            self.run(['flatpak', 'override', '--user', *('--filesystem=' + n for n in names), APP])
+    def tell_folders(self, note='', saved=False):
+        rows = [dict(r, title=os.path.basename(r['path']) or r['path'], text=self.folder_text(r['why'])) for r in F.listing(APP)]
+        self.tell('folders', rows=rows, note=note, saved=saved)
+
+    def folder_event(self, ev, m):
+        if ev == 'folders':
+            return self.tell_folders()
+        if ev == 'add_folder':                  # a window of the desktop itself: Flatpak's own would already give the folder to Bottles
+            title = T('A folder ZBrush can use', 'Mappa, amit a ZBrush elérhet')
+            cmd = ['zenity', '--file-selection', '--directory', '--title=' + title] if shutil.which('zenity') else \
+                ['kdialog', '--title', title, '--getexistingdirectory', os.path.expanduser('~')] if shutil.which('kdialog') else None
+            path = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.rstrip('\n') if cmd else ''
+            why = F.refused(path) if path else None
+            note = f'{path}\n{self.folder_text(why)}' if why else '' if cmd else T('Zenity is missing. Use Flatseal instead.', 'Hiányzik a Zenity. Használd helyette a Flatsealt.')
+            return self.tell('folder_added', path='' if why else path, title=os.path.basename(path), note=note)
+        left = F.save(APP, {str(k): bool(v) for k, v in m['want'].items()})
+        self.logfile.write(f'folders: {m["want"]}, not done: {left}\n')
+        self.tell_folders(T('Not everything could be changed: ', 'Nem mindent sikerült átállítani: ') + ', '.join(left) if left else
+                          T('Saved. ZBrush sees it the next time you start it.', 'Elmentve. A ZBrush a következő indításától látja.'), saved=True)
+
+    # ---- the installer the user chose
+    def check_exe(self, path):
+        """Only looks at the file, then asks. The name inside a file proves nothing, so this says so."""
+        name, info = os.path.basename(path), None
+        try: info = exe_info(path)
+        except (OSError, ValueError) as e: self.log(str(e))
+        product = ' '.join(info).strip() if info else ''
+        if not info:
+            ok, text = False, T('This is not a Windows program (.exe).', 'Ez nem Windows-program (.exe).')
+        elif info[0] == 'Maxon Installer' or 'maxon app' in info[0].lower():
+            ok, text = False, T('This is the installer of the Maxon App. Choose "With the Maxon App" for it.', 'Ez a Maxon App telepítője. Ahhoz „A Maxon Appal” utat válaszd.')
+        else:
+            ok, text = True, UNCHECKED()
+            if 'zbrush' not in product.lower():
+                text = T('This doesn\'t look like the installer of ZBrush. ', 'Ez nem ZBrush-telepítőnek látszik. ') + text
+        self.tell('confirm_exe', exe=path, name=name, ok=ok, text=text)
 
     # ---- jobs
     STEP = {
@@ -439,7 +507,7 @@ class Setup:
         ('f2', '1', 'Pen pressure stays after a dialog', 'A tollnyomás megmarad egy ablak után'),
         ('f3', '1', 'No tearing while rotating', 'Nem csúszik szét a kép forgatáskor'),
         ('f4', '4', 'Your desktop\'s own file chooser', 'Az asztalod saját fájlválasztója'),
-        ('f5', '5', 'Decimation Master', 'Decimation Master'),
+        ('f5', '5', 'All processor cores, Decimation Master', 'Minden processzormag, Decimation Master'),
         ('f6', '6', 'Later "not responding" warning', 'Később jön a „nem válaszol” ablak'),
         ('f7', '7', 'File icons and double-click', 'Fájlikonok és dupla kattintás'),
         ('f8', '8', 'GNOME message boxes', 'GNOME-os üzenetablakok'),
@@ -447,15 +515,14 @@ class Setup:
         ('f10', '10', 'ZBrush\'s folder in Applications', 'A ZBrush mappája az Applications mappában'),
         ('f11', '11', 'SELinux', 'SELinux'),
         ('f12', '12', 'Faster synchronization (fsync)', 'Gyorsabb szinkronizálás (fsync)'),
-        ('folders', '', 'Use my own folders', 'A saját mappáim használata'),
     )
 
     def step(self, sid, state, detail=''):
         self.tell('step', id=sid, state=state, detail=detail)
 
-    def start_work(self, title, ids, folders=False):
+    def start_work(self, title, ids):
         self.tell('work', title=title, steps=[(i, T(*self.STEP[i])) for i in ids],
-                  fixes=[(i, T(en, hu)) for i, _n, en, hu in self.FIXES if i != 'folders' or folders])
+                  fixes=[(i, T(en, hu)) for i, _n, en, hu in self.FIXES])
 
     def need_runner(self):
         self.step('runner', 'run')
@@ -489,10 +556,10 @@ class Setup:
                     'Nem sikerült. A ZBrush működik, de a Decimation Master nem biztos. Később telepítsd a Bottlesben: „vcredist2019”.'))
         self.step('vc', 'ok')
 
-    def apply(self, bottle, timeout, folders):
+    def apply(self, bottle, timeout):
         self.step('fix', 'run')
         now, worst = None, 'ok'
-        notes = {'f5': T('Visual C++ is missing', 'Hiányzik a Visual C++'),
+        notes = {'f5': T('Big models can be slow, see the details', 'Nagy modelleknél lassú lehet, lásd a részleteket'),
                  'f11': T('Can block Wine: click Allow on the first page', 'Akadályozhatja a Wine-t: az első oldalon engedélyezd')}
 
         def show(state):
@@ -520,16 +587,10 @@ class Setup:
             self.step('fix', 'fail')
             raise Failed(T('The fixes could not be applied completely. The details say why.',
                            'A javításokat nem sikerült teljesen telepíteni. A részletekben ott van, miért.'))
-        if folders:
-            self.step('folders', 'run')
-            self.allow_folders()
-            left = self.hidden_folders()
-            self.step('folders', 'warn' if left else 'ok', T('Not complete, see the details', 'Nem teljes, lásd a részleteket') if left else '')
         self.step('fix', 'ok')
 
-    def job_install(self, exe, timeout, folders=False):
-        self.start_work(T('Installing ZBrush…', 'A ZBrush telepítése…'), ['runner', 'bottle', 'vc', 'zbrush', 'fix'],
-                        folders)
+    def job_install(self, exe, timeout):
+        self.start_work(T('Installing ZBrush…', 'A ZBrush telepítése…'), ['runner', 'bottle', 'vc', 'zbrush', 'fix'])
         self.need_runner()
         root = bottles_root()
         self.step('bottle', 'run', T('This takes a minute or two', 'Ez egy-két perc'))
@@ -547,7 +608,12 @@ class Setup:
         self.need_vc(bottle)
         self.step('zbrush', 'run', T('Click through ZBrush\'s installer. Keep the suggested folder, and don\'t start ZBrush at the end.',
                                      'Kattints végig a ZBrush telepítőjén. Hagyd a felajánlott mappát, és a végén ne indítsd el a ZBrusht.'))
-        self.run(cli('run', '-b', bottle, '-e', exe))
+        done = threading.Event()
+        threading.Thread(target=self.show_copying, args=(bottle, done), daemon=True).start()
+        try:
+            self.run(cli('run', '-b', bottle, '-e', exe))
+        finally:
+            done.set()
         self.settle(bottle, 'zbrush')
         if not I.zbrush_dir(os.path.join(root, 'bottles', bottle)):
             self.step('zbrush', 'fail')
@@ -556,15 +622,27 @@ class Setup:
                            f'A ZBrush nem települt fel (nincs ZBrush.exe a(z) „{bottle}” bottle-ben). Megszakadt a telepítő? '
                            f'Ezt a bottle-t törölheted a Bottlesben, és próbáld újra.'))
         self.step('zbrush', 'ok')
-        self.apply(bottle, timeout, folders)
+        self.apply(bottle, timeout)
         self.finish(bottle)
 
-    def job_fix(self, bottle, timeout, folders=False):
+    def show_copying(self, bottle, done):
+        """While ZBrush's installer runs: how much it has already put on the disk."""
+        pf, last = os.path.join(bottles_root(), 'bottles', bottle, 'drive_c', 'Program Files'), 0
+        while not done.wait(1):
+            size = zbrush_size(pf)
+            if size > last and not done.is_set():
+                self.step('zbrush', 'run', T('Copying files: ', 'Fájlok másolása: ') + size_text(size))
+            elif size and size == last and not done.is_set():
+                self.step('zbrush', 'run', T('Finish ZBrush\'s installer, but don\'t start ZBrush at the end. Copied: ',
+                                             'Fejezd be a ZBrush telepítőjét, de a végén ne indítsd el a ZBrusht. Átmásolva: ') + size_text(size))
+            last = size
+
+    def job_fix(self, bottle, timeout):
         self.refuse_running(bottle)
-        self.start_work(T('Applying the fixes…', 'A javítások telepítése…'), ['runner', 'vc', 'fix'], folders)
+        self.start_work(T('Applying the fixes…', 'A javítások telepítése…'), ['runner', 'vc', 'fix'])
         self.need_runner()
         self.need_vc(bottle)
-        self.apply(bottle, timeout, folders)
+        self.apply(bottle, timeout)
         self.finish(bottle)
 
     def job_uninstall(self, bottle):
@@ -590,7 +668,7 @@ class Setup:
     def finish(self, bottle):
         self.bottle = bottle
         self.show_logos(bottle)
-        self.tell('end', ok=True, title=T('ZBrush is ready', 'Kész a ZBrush'), buttons=['start', 'folder', 'back', 'close'],
+        self.tell('end', ok=True, title=T('ZBrush is ready', 'Kész a ZBrush'), buttons=['start', 'folder', 'access', 'back', 'close'],
                   text=T('It is in your app menu. Always start it from there, not from the Bottles window.\n'
                          'In ZBrush turn on Preferences → Tablet → Use Tablet.\n'
                          'If your ZBrush files still have blank icons, refresh the file manager: F5.',
@@ -639,6 +717,14 @@ class Setup:
                 subprocess.Popen([os.path.expanduser('~/.local/bin/wine-for-zbrush-open')], **detach)
             elif ev == 'folder' and self.bottle:
                 subprocess.Popen(['xdg-open', I.zbrush_dir(os.path.join(bottles_root(), 'bottles', self.bottle))], **detach)
+            elif ev == 'maxon':                 # its own window; this one closes
+                subprocess.Popen([sys.executable, os.path.join(HERE, 'maxon', 'setup_maxon.py')],
+                                 env=dict(os.environ, WFZ_LANG='hu' if HU else 'en'), **detach)
+                break
+            elif ev in FOLDER_EVENTS:
+                self.folder_event(ev, m)
+            elif ev == 'check_exe':
+                self.check_exe(m['exe'])
             elif ev in ('install', 'fix', 'uninstall'):
                 self.job(getattr(self, 'job_' + ev), **m)
         try:
