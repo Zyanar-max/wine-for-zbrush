@@ -70,7 +70,23 @@ Megtalálja a Bottlesben már meglévő ZBrusht is, és azt meg tudja **javítan
 
 ![ZBrush 2026.2.1 Linuxon](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
 
-Amit a Maxon Appban javít: a bejelentkezés és a licenc kérései, a fehéren vagy feketén maradó ablak, a kereten belüli elcsúszás, és az ikonok a dokkon. Amíg a ZBrush fut, a Maxon App 8 másodperc használaton kívüli idő után a tálcára kerül, hogy ne vegyen el erőt a ZBrushtól; kattints rá, és visszajön.
+#### A Maxon App hibái és a javításuk
+
+| # | Hiba a Maxon Appban Wine alatt | Javítás |
+|---|---------|-----|
+| 1 | Nem sikerül a bejelentkezés: a Maxon szervere *400 Bad Request* hibát ad, mert a Wine kisbetűvel küldi a kérés típusát | A `winhttp.dll` nagybetűvel küldi, ahogy a Windows ([Wine-hiba 61095](https://bugs.winehq.org/show_bug.cgi?id=61095)) |
+| 2 | Nem fejeződik be a bejelentkezés, mert a Wine el sem küldi azt a kérést, amelynek a fejlécében üres sor van | A `winhttp.dll` kiveszi az üres sorokat ([Wine-hiba 61096](https://bugs.winehq.org/show_bug.cgi?id=61096)) |
+| 3 | Bejelentkezés után az oldal a *„Waiting for Maxon App”* feliratnál marad: a Wine nem veszi figyelembe az app saját `mxapp://` linkjeit | A linkek oda is be vannak jegyezve, ahol a Wine megtalálja őket |
+| 4 | A Maxon telepítője félúton leáll, és a Maxon App utána csak egy pörgő kört mutat, mert hiányzik a Microsoft WebView2 | A WebView2 települ először |
+| 5 | Üres marad az ablak: összeomlik a WebView2 rajzoló része | A WebView2 Vulkannal rajzol (ez a beállítás csak rá vonatkozik) |
+| 6 | Az oldal rossz helyre, a címsorra rajzolódik | Wine-javítás (winex11) |
+| 7 | Az ablak kifehéredik, ha egy másik ablak eltakarta, vagy indulás után fekete marad | Wine-javítás (winex11), és a `winhttp.dll` újrarajzoltatja az oldalt |
+| 8 | GNOME alatt windowsos címsora van az ablaknak | Wine-javítás (winex11): a keretet az asztalod rajzolja |
+| 9 | A Maxon App és a ZBrush közös ikonnal látszik a dokkon | Wine-javítás (winex11): mindkettőnek saját ikonja van |
+| 10 | A Maxon Appból telepített vagy frissített ZBrushon egyik javítás sincs rajta | Minden telepítés után maguktól felkerülnek, és egy ablak egyenként mutatja őket |
+| 11 | A Maxon App a háttérben tovább rajzol, miközben dolgozol | Amíg a ZBrush fut, 8 másodperc használaton kívüli idő után a tálcára kerül; kattints rá, és visszajön |
+
+A Maxon egyetlen fájlját sem módosítja. Ami nincs javítva: lásd [Ismert korlátok](#ismert-korlátok).
 
 A másik bottle-ben már meglévő ZBrushodhoz nem nyúl, és a dupla kattintás is annál marad. Ha nincs másik, a Maxon Appból telepített ZBrush kapja meg.
 
