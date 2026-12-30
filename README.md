@@ -56,7 +56,7 @@ It also finds a ZBrush you already have in Bottles, and can **repair** it (e.g. 
 
 ### ZBrush from the Maxon App
 
-*New in 2.1: fully tested on one computer so far (the workstation [below](#tested-on)).*
+*New in 2.1: tested on both computers [below](#tested-on).*
 
 1. Click *Continue…* next to **With the Maxon App**. A second window opens. It lists everything it is going to do, and nothing starts until you click *Install*.
 2. Download the **Windows** version of the Maxon App from [Maxon's page](https://www.maxon.net/en/downloads) (there is a button for it) and choose the downloaded file, wherever you saved it. The setup never downloads the Maxon App for you.
@@ -232,13 +232,13 @@ ZBrush is packed and looks its Windows functions up at run time, so the DLL make
 | OS | Rocky Linux 9.8 and 9.9 | Rocky Linux 9.9 |
 | Tested kernels | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1, 741.38.1 | 5.14.0-741.38.1 |
 | Desktop | GNOME 40.10 on **X11** | GNOME 40.10 on **X11** |
-| ZBrush | 2023.2 (perpetual), and 2026.2.1 from the Maxon App | 2023.2 |
+| ZBrush | 2023.2 (perpetual), and 2026.2.1 from the Maxon App | 2023.2, and 2027.1.1 from the Maxon App |
 | Bottles | 67.12 and 67.13 (Flatpak) | 67.12 (Flatpak) |
-| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` | soda-11.0-10 → `soda-11.0-10-zbrush` |
+| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` |
 | DXVK / VKD3D-Proton | 3.1.1 / 3.0.1 | 3.1.1 / 3.1 |
 | Synchronization | fsync | fsync |
 | Installed with | 2023.2: `install.sh`; Maxon App and 2026.2.1: the setup window, from scratch | the setup window, from scratch |
-| What was tested | 2023.2: daily work; Maxon App: setup, sign-in and license; 2026.2.1: rotating, pen pressure, saving, Decimation Master | the setup from scratch, and that ZBrush starts and asks for its license |
+| What was tested | 2023.2: daily work; Maxon App: setup, sign-in and license; 2026.2.1: rotating, pen pressure, saving, Decimation Master | 2023.2: the setup from scratch, and that ZBrush starts and asks for its license; 2027.1.1: installed from the Maxon App and tested in use |
 
 **Wacom** should work as well, because the bugs are in Wine's generic tablet code, but it hasn't been tested. RHEL itself, AlmaLinux and KDE haven't been tested either. Wayland (XWayland) and other distros aren't supported. In the setup window, installing Flatpak (it was already there on both computers) and installing Bottles for *Everyone* haven't been tried on a real system yet.
 
@@ -256,7 +256,7 @@ The penguin in the setup window is Tux, by Larry Ewing (lewing@isc.tamu.edu) and
 - **Maxon App, license:** if you install the Maxon App again from scratch, you have to assign your license to this PC again. Installing or updating ZBrush inside the same Maxon App is not affected. Release the license in the old Maxon App before you delete it.
 - **Maxon App, start:** the desktop can stutter for a few seconds while the Maxon App's window opens. After that it's smooth.
 - **Maxon App, download size:** the window can show 0 MB while ZBrush is being downloaded. The Maxon App shows the real progress.
-- **Maxon App, version:** tested with Maxon App 2027.1.1 and ZBrush 2026.2.1. ZBrush 2027.1.1 was installed on the T495 and got all the fixes, but how it works in use isn't confirmed yet. 2024 and 2025 haven't been tried. Other versions are allowed, but the window tells you they weren't tested. A Maxon App update can need new fixes.
+- **Maxon App, version:** tested with Maxon App 2027.1.1 and ZBrush 2026.2.1 (Workstation) and 2027.1.1 (Lenovo T495). 2024 and 2025 haven't been tried. Other versions are allowed, but the window tells you they weren't tested. A Maxon App update can need new fixes.
 - X11 only, and made for the RHEL 9 family (see the top of this page).
 - The open dialog starts in *Recent* instead of the last folder (the GNOME portal on older systems ignores the start folder).
 - The patches only work with **soda-11.0-10**. Other runners are refused (the script checks).

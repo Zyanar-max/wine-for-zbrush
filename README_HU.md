@@ -56,7 +56,7 @@ Megtalálja a Bottlesben már meglévő ZBrusht is, és azt meg tudja **javítan
 
 ### ZBrush a Maxon Appból
 
-*Új a 2.1-ben: teljesen eddig egy gépen lett kipróbálva (a [lenti](#tesztgépek) Workstation).*
+*Új a 2.1-ben: mindkét [lenti](#tesztgépek) gépen ki lett próbálva.*
 
 1. Az **A Maxon Appal** sorban kattints a *Tovább…* gombra. Megnyílik egy második ablak. Felsorolja, mit fog csinálni, és semmi sem indul el, amíg a *Telepítésre* nem kattintasz.
 2. Töltsd le a Maxon App **windowsos** változatát a [Maxon oldaláról](https://www.maxon.net/en/downloads) (van hozzá gomb), és válaszd ki a letöltött fájlt, bárhová is mentetted. A telepítő sosem tölti le helyetted a Maxon Appot.
@@ -214,13 +214,13 @@ A hibák részletes leírása angolul a `README.md`-ben van.
 | Rendszer | Rocky Linux 9.8 és 9.9 | Rocky Linux 9.9 |
 | Tesztelt kernelek | 5.14.0-687.59.1, 687.61.1, 741.28.1, 741.32.1, 741.35.1, 741.37.1, 741.38.1 | 5.14.0-741.38.1 |
 | Asztal | GNOME 40.10, **X11** | GNOME 40.10, **X11** |
-| ZBrush | 2023.2 (örökös licenc), és a 2026.2.1 a Maxon Appból | 2023.2 |
+| ZBrush | 2023.2 (örökös licenc), és a 2026.2.1 a Maxon Appból | 2023.2, és a 2027.1.1 a Maxon Appból |
 | Bottles | 67.12 és 67.13 (Flatpak) | 67.12 (Flatpak) |
-| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` | soda-11.0-10 → `soda-11.0-10-zbrush` |
+| Wine runner | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` | soda-11.0-10 → `soda-11.0-10-zbrush`, `soda-11.0-10-maxon` |
 | DXVK / VKD3D-Proton | 3.1.1 / 3.0.1 | 3.1.1 / 3.1 |
 | Szinkronizálás | fsync | fsync |
 | Így lett telepítve | 2023.2: `install.sh`; Maxon App és 2026.2.1: a telepítőablakkal, nulláról | a telepítőablakkal, nulláról |
-| Mi lett kipróbálva | 2023.2: napi munka; Maxon App: telepítés, bejelentkezés és licenc; 2026.2.1: forgatás, tollnyomás, mentés, Decimation Master | a telepítés nulláról, és hogy a ZBrush elindul és kéri a licencet |
+| Mi lett kipróbálva | 2023.2: napi munka; Maxon App: telepítés, bejelentkezés és licenc; 2026.2.1: forgatás, tollnyomás, mentés, Decimation Master | 2023.2: a telepítés nulláról, és hogy a ZBrush elindul és kéri a licencet; 2027.1.1: a Maxon Appból telepítve, használat közben is kipróbálva |
 
 **Wacommal** is működnie kell, mert a hibák a Wine általános táblakezelésében vannak, de nincs kipróbálva. Maga a RHEL, az AlmaLinux és a KDE sincs kipróbálva. A Wayland (XWayland) és más disztribúciók nem támogatottak. A telepítőablakban a Flatpak telepítése (mindkét gépen megvolt már) és a Bottles *Mindenkinek* telepítése még nem volt kipróbálva valódi rendszeren.
 
@@ -238,7 +238,7 @@ A telepítőablak pingvinje Tux, Larry Ewing (lewing@isc.tamu.edu) és a The GIM
 - **Maxon App, licenc:** ha a Maxon Appot elölről újratelepíted, a licencet újra hozzá kell rendelned ehhez a PC-hez. Ha ugyanabban a Maxon Appban telepítesz vagy frissítesz ZBrusht, ez nem kell. Mielőtt törlöd a régi Maxon Appot, szabadítsd fel benne a licencet.
 - **Maxon App, indulás:** amíg a Maxon App ablaka megnyílik, az asztal pár másodpercig akadozhat. Utána sima.
 - **Maxon App, letöltött méret:** az ablak 0 MB-ot mutathat, amíg a ZBrush letöltődik. A valódi állást a Maxon App mutatja.
-- **Maxon App, verzió:** a Maxon App 2027.1.1 és a ZBrush 2026.2.1 lett kipróbálva. A ZBrush 2027.1.1 települt a T495-ön, és minden javítás felkerült rá, de hogy használat közben hogyan működik, az még nincs megerősítve. A 2024 és a 2025 nincs kipróbálva. Más verziót is enged, de az ablak kiírja, hogy az nincs kipróbálva. Egy Maxon App-frissítéshez új javítások kellhetnek.
+- **Maxon App, verzió:** a Maxon App 2027.1.1 és a ZBrush 2026.2.1 (Workstation) és 2027.1.1 (Lenovo T495) lett kipróbálva. A 2024 és a 2025 nincs kipróbálva. Más verziót is enged, de az ablak kiírja, hogy az nincs kipróbálva. Egy Maxon App-frissítéshez új javítások kellhetnek.
 - Csak X11, és a RHEL 9 családhoz készült (lásd az oldal tetején).
 - A megnyitó ablak a *Legutóbbiak* nézetben indul, nem az utoljára használt mappában (a régebbi GNOME portál nem veszi figyelembe a kezdőmappát).
 - A javítások csak a **soda-11.0-10** runnerrel működnek. Más runnernél a szkript nem csinál semmit.
