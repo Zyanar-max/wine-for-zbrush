@@ -22,6 +22,26 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 
 None of Maxon's own files is changed. Not fixed: see [Known limitations](#known-limitations).
 
+## ZBrush from the Maxon App
+
+*New in 2.1: tested on both computers [below](#tested-on).*
+
+![The setup window installs the Maxon App](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/maxon-app-setup.png)
+
+![The Maxon App installs ZBrush, and the window shows it](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-from-maxon-app.png)
+
+![ZBrush 2026.2.1 on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
+
+1. Open the setup window ([how](#install-the-setup-window)) and click *Continue…* next to **With the Maxon App**. A second window opens. It lists everything it is going to do, and nothing starts until you click *Install*.
+2. Download the **Windows** version of the Maxon App from [Maxon's page](https://www.maxon.net/en/downloads) (there is a button for it) and choose the downloaded file, wherever you saved it. The setup never downloads the Maxon App for you.
+3. Click *Install*. It makes a separate bottle called `Maxon` with its own copy of Wine, downloads **Microsoft WebView2** from microsoft.com (about 300 MB; the Maxon App's window is drawn with it), and opens Maxon's own installer for you to click through.
+4. Start the Maxon App, sign in, and install ZBrush in it as on Windows. A window opens by itself: it shows the download and the installation, then puts the fixes on ZBrush one by one and says what each of them did. This window only shows what happens; you control the installation in the Maxon App. Updates work the same way.
+5. Start ZBrush from the app menu, the dock or the Maxon App.
+
+A ZBrush you already have in another bottle is not touched, and it keeps the double-click on ZBrush files. If you have none, the ZBrush from the Maxon App gets it.
+
+**Repair or remove:** *Maxon App: repair or remove* in the app menu. *Repair* works in the same bottle, so your license stays. *Remove* takes away the menu entries, the icons and this program; the bottle with the Maxon App and ZBrush stays until you delete it in Bottles.
+
 **[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
 
 [![Video: ZBrush on Linux, the setup from scratch](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
@@ -54,7 +74,7 @@ None of Maxon's own files is changed. Not fixed: see [Known limitations](#known-
 1. Download the release zip only from this GitHub page (to check it, see [Is the zip the original one?](#is-the-zip-the-original-one)), unpack it, and double-click **Install Wine for ZBrush** (the blue icon). It is a tiny program that only starts `setup.py`; its source is in `src/launcher`. In a terminal: `sh setup.sh`.
 2. Whatever is missing gets installed: Flatpak (asks for your password) and [Bottles](https://usebottles.com) from Flathub (a big download). For Bottles you choose *Only me* (no password) or *Everyone* on this computer. What you already have is skipped.
 3. Under *New ZBrush* choose one of the two ways:
-   - **With the Maxon App** (newer ZBrush versions come only from there): see [below](#zbrush-from-the-maxon-app).
+   - **With the Maxon App** (newer ZBrush versions come only from there): see [above](#zbrush-from-the-maxon-app).
    - **With ZBrush's own installer** (`.exe`), if you have one. The window downloads the right Wine version, creates a bottle, installs Visual C++, opens ZBrush's own installer for you to click through, and applies all the fixes above. A list shows how each fix went, and it stays on the last page.
 4. Start ZBrush from the app menu, and turn on **Preferences → Tablet → Use Tablet** (see [below](#set-these-in-zbrush-yourself-after-installing)).
 
@@ -71,28 +91,6 @@ It also finds a ZBrush you already have in Bottles, and can **repair** it (e.g. 
 **The Maxon App, ZBrush and its license are not included.** You need Maxon's own installer and your own valid license. You sign in and activate the license yourself, in Maxon's own windows; you type your password into Maxon's own page, and this package doesn't handle it or touch the license.
 
 **What passes through this package when you sign in (only if you install with the Maxon App):** the Maxon App, its background service and ZBrush send their web requests through the package's small `winhttp.dll`, because it repairs two things in them that Wine gets wrong. These requests include your sign-in token (not your password). The DLL doesn't store, log or send it anywhere else, and it doesn't change the encryption (HTTPS) or its checks. The source is in `src/winhttp`. The Maxon App keeps you signed in with data in the bottle; Wine protects such data less than Windows does, so don't run programs you don't trust in Bottles.
-
-### ZBrush from the Maxon App
-
-*New in 2.1: tested on both computers [below](#tested-on).*
-
-1. Click *Continue…* next to **With the Maxon App**. A second window opens. It lists everything it is going to do, and nothing starts until you click *Install*.
-2. Download the **Windows** version of the Maxon App from [Maxon's page](https://www.maxon.net/en/downloads) (there is a button for it) and choose the downloaded file, wherever you saved it. The setup never downloads the Maxon App for you.
-3. Click *Install*. It makes a separate bottle called `Maxon` with its own copy of Wine, downloads **Microsoft WebView2** from microsoft.com (about 300 MB; the Maxon App's window is drawn with it), and opens Maxon's own installer for you to click through.
-4. Start the Maxon App, sign in, and install ZBrush in it as on Windows. A window opens by itself: it shows the download and the installation, then puts the fixes on ZBrush one by one and says what each of them did. This window only shows what happens; you control the installation in the Maxon App. Updates work the same way.
-5. Start ZBrush from the app menu, the dock or the Maxon App.
-
-![The setup window installs the Maxon App](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/maxon-app-setup.png)
-
-![The Maxon App installs ZBrush, and the window shows it](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-from-maxon-app.png)
-
-![ZBrush 2026.2.1 on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
-
-What it fixes in the Maxon App: see the [table at the top](#maxon-app-problems-and-their-fixes).
-
-A ZBrush you already have in another bottle is not touched, and it keeps the double-click on ZBrush files. If you have none, the ZBrush from the Maxon App gets it.
-
-**Repair or remove:** *Maxon App: repair or remove* in the app menu. *Repair* works in the same bottle, so your license stays. *Remove* takes away the menu entries, the icons and this program; the bottle with the Maxon App and ZBrush stays until you delete it in Bottles.
 
 If something goes wrong, the log is `~/.cache/wine-for-zbrush-setup.log`.
 

@@ -22,6 +22,26 @@
 
 A Maxon egyetlen fájlját sem módosítja. Ami nincs javítva: lásd [Ismert korlátok](#ismert-korlátok).
 
+## ZBrush a Maxon Appból
+
+*Új a 2.1-ben: mindkét [lenti](#tesztgépek) gépen ki lett próbálva.*
+
+![A telepítőablak telepíti a Maxon Appot](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/maxon-app-setup.png)
+
+![A Maxon App telepíti a ZBrusht, az ablak mutatja](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-from-maxon-app.png)
+
+![ZBrush 2026.2.1 Linuxon](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
+
+1. Nyisd meg a telepítőablakot ([így](#telepítés-a-telepítőablak)), és az **A Maxon Appal** sorban kattints a *Tovább…* gombra. Megnyílik egy második ablak. Felsorolja, mit fog csinálni, és semmi sem indul el, amíg a *Telepítésre* nem kattintasz.
+2. Töltsd le a Maxon App **windowsos** változatát a [Maxon oldaláról](https://www.maxon.net/en/downloads) (van hozzá gomb), és válaszd ki a letöltött fájlt, bárhová is mentetted. A telepítő sosem tölti le helyetted a Maxon Appot.
+3. Kattints a *Telepítésre*. Létrehoz egy külön `Maxon` nevű bottle-t saját Wine-másolattal, letölti a **Microsoft WebView2**-t a microsoft.com-ról (kb. 300 MB; ez rajzolja a Maxon App ablakát), és megnyitja a Maxon saját telepítőjét, amin te kattintasz végig.
+4. Indítsd el a Maxon Appot, jelentkezz be, és telepítsd benne a ZBrusht, mint Windowson. Magától megnyílik egy ablak: mutatja a letöltést és a telepítést, aztán egyenként felteszi a javításokat a ZBrushra, és mindegyiknél kiírja, mit csinált. Ez az ablak csak mutatja, mi történik, a telepítést a Maxon Appon keresztül vezéreld. Frissítésnél ugyanez történik.
+5. Indítsd a ZBrusht az alkalmazásmenüből, a dokkról vagy a Maxon Appból.
+
+A másik bottle-ben már meglévő ZBrushodhoz nem nyúl, és a dupla kattintás is annál marad. Ha nincs másik, a Maxon Appból telepített ZBrush kapja meg.
+
+**Javítás vagy eltávolítás:** az alkalmazásmenüben a *Maxon App: javítás, eltávolítás*. A *Javítás* ugyanabban a bottle-ben dolgozik, így a licenced megmarad. Az *Eltávolítás* a menüpontokat, az ikonokat és ezt a programot szedi le; a bottle a Maxon Appal és a ZBrushsal megmarad, amíg a Bottlesben nem törlöd.
+
 **[Töltsd le a legújabb kiadást](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, csomagold ki, és kattints duplán erre: **Install Wine for ZBrush**.
 
 [![Videó: ZBrush Linuxon, telepítés nulláról](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
@@ -54,7 +74,7 @@ A Maxon egyetlen fájlját sem módosítja. Ami nincs javítva: lásd [Ismert ko
 1. A kiadás zipjét csak erről a GitHub-oldalról töltsd le (ellenőrzés: [Eredeti-e a zip?](#eredeti-e-a-zip)), csomagold ki, majd kattints duplán erre: **Install Wine for ZBrush** (a kék ikon). Ez egy pici program, ami csak elindítja a `setup.py`-t, a forrása az `src/launcher` mappában van. Terminálból: `sh setup.sh`.
 2. Ami hiányzik, azt feltelepíti: a Flatpakot (kéri a jelszavad) és a [Bottlest](https://usebottles.com) a Flathubról (nagy letöltés). A Bottlesnél választhatsz: *Csak nekem* (jelszó nélkül) vagy *Mindenkinek* a gépen. Ami már megvan, az kimarad.
 3. Az *Új ZBrush* résznél két út közül választhatsz:
-   - **A Maxon Appal** (az újabb ZBrush-verziók már csak onnan érhetők el): lásd [lentebb](#zbrush-a-maxon-appból).
+   - **A Maxon Appal** (az újabb ZBrush-verziók már csak onnan érhetők el): lásd [fentebb](#zbrush-a-maxon-appból).
    - **A ZBrush saját telepítőjével** (`.exe`), ha van ilyened. Az ablak letölti a megfelelő Wine-t, létrehoz egy bottle-t, telepíti a Visual C++-t, megnyitja a ZBrush saját telepítőjét, amin te kattintasz végig, aztán felteszi az összes fenti javítást. Egy lista mutatja, melyik javítás hogyan sikerült, és ez az utolsó oldalon is ott marad.
 4. Indítsd a ZBrusht az alkalmazásmenüből, és kapcsold be: **Preferences → Tablet → Use Tablet** (lásd [lentebb](#ezeket-a-zbrushban-magadnak-kell-beállítani-telepítés-után)).
 
@@ -71,28 +91,6 @@ Megtalálja a Bottlesben már meglévő ZBrusht is, és azt meg tudja **javítan
 **A Maxon App, a ZBrush és a licence nincs a csomagban.** A Maxon saját telepítője és saját, érvényes licenc kell hozzá. Te jelentkezel be és te aktiválod a licencet, a Maxon saját ablakaiban; a jelszavadat a Maxon saját oldalán írod be, a csomag nem kezeli, és a licenchez sem nyúl.
 
 **Ami bejelentkezéskor áthalad a csomagon (csak ha a Maxon Appal telepítesz):** a Maxon App, a háttérszolgáltatása és a ZBrush a csomag kis `winhttp.dll`-jén keresztül küldi a webes kéréseit, mert az kijavít bennük két dolgot, amit a Wine elront. Ezekben a kérésekben benne van a belépési tokened (a jelszavad nem). A DLL nem tárolja, nem naplózza és nem küldi máshová, a titkosításhoz (HTTPS) és annak ellenőrzéséhez pedig nem nyúl. A forrása az `src/winhttp` mappában van. A Maxon App a bottle-ben tárolt adatokkal tart bejelentkezve; ezeket a Wine gyengébben védi, mint a Windows, ezért ne futtass a Bottlesben olyan programot, amiben nem bízol.
-
-### ZBrush a Maxon Appból
-
-*Új a 2.1-ben: mindkét [lenti](#tesztgépek) gépen ki lett próbálva.*
-
-1. Az **A Maxon Appal** sorban kattints a *Tovább…* gombra. Megnyílik egy második ablak. Felsorolja, mit fog csinálni, és semmi sem indul el, amíg a *Telepítésre* nem kattintasz.
-2. Töltsd le a Maxon App **windowsos** változatát a [Maxon oldaláról](https://www.maxon.net/en/downloads) (van hozzá gomb), és válaszd ki a letöltött fájlt, bárhová is mentetted. A telepítő sosem tölti le helyetted a Maxon Appot.
-3. Kattints a *Telepítésre*. Létrehoz egy külön `Maxon` nevű bottle-t saját Wine-másolattal, letölti a **Microsoft WebView2**-t a microsoft.com-ról (kb. 300 MB; ez rajzolja a Maxon App ablakát), és megnyitja a Maxon saját telepítőjét, amin te kattintasz végig.
-4. Indítsd el a Maxon Appot, jelentkezz be, és telepítsd benne a ZBrusht, mint Windowson. Magától megnyílik egy ablak: mutatja a letöltést és a telepítést, aztán egyenként felteszi a javításokat a ZBrushra, és mindegyiknél kiírja, mit csinált. Ez az ablak csak mutatja, mi történik, a telepítést a Maxon Appon keresztül vezéreld. Frissítésnél ugyanez történik.
-5. Indítsd a ZBrusht az alkalmazásmenüből, a dokkról vagy a Maxon Appból.
-
-![A telepítőablak telepíti a Maxon Appot](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/maxon-app-setup.png)
-
-![A Maxon App telepíti a ZBrusht, az ablak mutatja](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-from-maxon-app.png)
-
-![ZBrush 2026.2.1 Linuxon](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
-
-Amit a Maxon Appban javít: lásd a [táblázatot az oldal elején](#a-maxon-app-hibái-és-a-javításuk).
-
-A másik bottle-ben már meglévő ZBrushodhoz nem nyúl, és a dupla kattintás is annál marad. Ha nincs másik, a Maxon Appból telepített ZBrush kapja meg.
-
-**Javítás vagy eltávolítás:** az alkalmazásmenüben a *Maxon App: javítás, eltávolítás*. A *Javítás* ugyanabban a bottle-ben dolgozik, így a licenced megmarad. Az *Eltávolítás* a menüpontokat, az ikonokat és ezt a programot szedi le; a bottle a Maxon Appal és a ZBrushsal megmarad, amíg a Bottlesben nem törlöd.
 
 Ha valami nem sikerül, a napló itt van: `~/.cache/wine-for-zbrush-setup.log`.
 
