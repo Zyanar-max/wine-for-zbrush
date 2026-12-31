@@ -4,6 +4,16 @@
 
 **ZBrush** RHEL 9-en és a vele kompatibilis Linuxokon (Rocky Linux, AlmaLinux), X11 alatt, pár kattintással. Egy telepítőablak feltesz mindent, ami a ZBrushhoz kell (**Bottles**, a megfelelő Wine, Visual C++), elindítja a ZBrush saját telepítőjét, és megjavítja, ami a Wine alatt magától nem működik: a tollnyomást, a vászon szétcsúszását, a fájlablakokat, az ikonokat és mást. Terminál nem kell hozzá.
 
+> [!IMPORTANT]
+> **Saját, érvényes ZBrush-licenc kell hozzá a Maxontól.** Bárki beszerezheti a [maxon.net](https://www.maxon.net/en/zbrush) oldalon.
+>
+> - **Ez a projekt csak a Wine oldalát javítja.** Egy külön Wine-másolatot módosít, és néhány segédfájlt meg beállítást ad hozzá, hogy a ZBrush és a Maxon App fusson Linuxon.
+> - **A Maxon egyetlen fájlját sem módosítja.** Hogy mit módosít, az itt van felsorolva: [Mit változtat](#mit-változtat), a forráskód pedig az `src` mappában van.
+> - **Nincs benne Maxon-szoftver:** se ZBrush, se Maxon App, se licenc, se sorozatszám. A Maxon saját telepítőjét te töltöd le.
+> - **Nem kerüli meg és nem helyettesíti a licencelést.** A Maxon saját ablakaiban jelentkezel be és aktiválsz, mint Windowson. Crackelt példányt nem támogat.
+>
+> Ez egy nem hivatalos projekt, nem áll kapcsolatban a Maxonnal, és a Maxon nem hagyta jóvá. A ZBrush és a Maxon a tulajdonosuk védjegye.
+
 ## A Maxon App hibái és a javításuk
 
 | # | Hiba a Maxon Appban Wine alatt | Javítás |
@@ -43,10 +53,6 @@ A másik bottle-ben már meglévő ZBrushodhoz nem nyúl, és a dupla kattintás
 **Javítás vagy eltávolítás:** az alkalmazásmenüben a *Maxon App: javítás, eltávolítás*. A *Javítás* ugyanabban a bottle-ben dolgozik, így a licenced megmarad. Az *Eltávolítás* a menüpontokat, az ikonokat és ezt a programot szedi le; a bottle a Maxon Appal és a ZBrushsal megmarad, amíg a Bottlesben nem törlöd.
 
 **[Töltsd le a legújabb kiadást](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, csomagold ki, és kattints duplán erre: **Install Wine for ZBrush**.
-
-[![Videó: ZBrush Linuxon, telepítés nulláról](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
-
-**[▶ Nézd meg a telepítést nulláról a YouTube-on (3 perc)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
 
 > **Támogatott rendszerek: csak X11, csak a RHEL 9 család.** A csomag a Red Hat Enterprise Linux 9-hez és a vele kompatibilis rendszerekhez készült, GNOME **X11** munkamenettel (bejelentkezéskor a fogaskeréknél válaszd az X11 / Xorg munkamenetet). Rocky Linux 9-en lett kipróbálva. **A Wayland nem támogatott**, XWaylanden keresztül sem, és más disztribúció nem cél. Wayland munkamenetben a telepítőablak csak figyelmeztet; telepíteni ott is lehet, saját felelősségre.
 

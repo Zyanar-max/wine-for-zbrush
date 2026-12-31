@@ -4,6 +4,16 @@
 
 **ZBrush** na RHEL 9 i zgodnych systemach Linux (Rocky Linux, AlmaLinux), w sesji X11, gotowy po kilku kliknięciach. Okno instalatora instaluje wszystko, czego ZBrush potrzebuje (**Bottles**, właściwą wersję Wine, Visual C++), uruchamia oryginalny instalator ZBrusha i naprawia to, co samo w Wine nie działa: nacisk pióra, rozrywanie obrazu, okna plików, ikony i inne. Terminal nie jest potrzebny.
 
+> [!IMPORTANT]
+> **Potrzebujesz własnej, ważnej licencji ZBrush od Maxona.** Każdy może ją uzyskać na [maxon.net](https://www.maxon.net/en/zbrush).
+>
+> - **Ten projekt naprawia tylko stronę Wine.** Modyfikuje osobną kopię Wine oraz dodaje kilka plików pomocniczych i ustawień, aby ZBrush i Maxon App działały na Linuksie.
+> - **Nie zmienia żadnego pliku Maxona.** Lista zmian: [Co zmienia](#co-zmienia), a kod źródłowy jest w folderze `src`.
+> - **Nie zawiera oprogramowania Maxona:** ani ZBrusha, ani Maxon App, ani licencji, ani numeru seryjnego. Oryginalny instalator Maxona pobierasz samodzielnie.
+> - **Nie omija ani nie zastępuje licencjonowania.** Logujesz się i aktywujesz licencję w oknach Maxona, tak jak w Windows. Scrackowane kopie nie są obsługiwane.
+>
+> To nieoficjalny projekt, niepowiązany z firmą Maxon i przez nią niezatwierdzony. ZBrush i Maxon są znakami towarowymi ich właściciela.
+
 ## Problemy Maxon App i ich rozwiązania
 
 | # | Problem w Maxon App pod Wine | Rozwiązanie |
@@ -43,10 +53,6 @@ ZBrush, którego masz już w innej butelce, pozostaje nietknięty i to on nadal 
 **Naprawa lub usunięcie:** *Maxon App: repair or remove* w menu aplikacji. *Repair* działa w tej samej butelce, więc licencja zostaje. *Remove* usuwa pozycje menu, ikony i ten program; butelka z Maxon App i ZBrushem zostaje, dopóki nie usuniesz jej w Bottles.
 
 **[Pobierz najnowsze wydanie](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, rozpakuj je i kliknij dwukrotnie **Install Wine for ZBrush**.
-
-[![Wideo: ZBrush na Linuksie, instalacja od zera](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
-
-**[▶ Obejrzyj instalację od zera na YouTube (3 minuty)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
 
 > **Obsługiwane systemy: tylko X11, tylko rodzina RHEL 9.** Pakiet jest przeznaczony dla Red Hat Enterprise Linux 9 i zgodnych z nim systemów, z GNOME w sesji **X11** (przy logowaniu kliknij koło zębate i wybierz sesję X11 / Xorg). Przetestowano go na Rocky Linux 9. **Wayland nie jest obsługiwany**, także przez XWayland, a inne dystrybucje nie są celem projektu. W sesji Wayland okno instalatora tylko ostrzega; zainstalować można, ale na własne ryzyko.
 

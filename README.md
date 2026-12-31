@@ -4,6 +4,16 @@
 
 Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), on X11, set up with a few clicks. A setup window installs everything ZBrush needs (**Bottles**, the right Wine version, Visual C++), runs ZBrush's own installer and fixes the things that don't work in Wine by themselves: pen pressure, canvas tearing, file dialogs, icons and more. No terminal needed.
 
+> [!IMPORTANT]
+> **You need your own valid ZBrush license from Maxon.** Anyone can get one at [maxon.net](https://www.maxon.net/en/zbrush).
+>
+> - **This project only fixes the Wine side.** It patches a separate copy of Wine and adds a few helper files and settings, so that ZBrush and the Maxon App run on Linux.
+> - **It doesn't change any of Maxon's files.** What it does change is listed under [What it changes](#what-it-changes), and the source is in `src`.
+> - **It contains no Maxon software:** no ZBrush, no Maxon App, no license and no serial number. You download Maxon's own installer yourself.
+> - **It doesn't bypass or replace licensing.** You sign in and activate in Maxon's own windows, as on Windows. Cracked copies are not supported.
+>
+> This is an unofficial project, not affiliated with or endorsed by Maxon. ZBrush and Maxon are trademarks of their owner.
+
 ## Maxon App problems and their fixes
 
 | # | Problem in the Maxon App under Wine | Fix |
@@ -43,10 +53,6 @@ A ZBrush you already have in another bottle is not touched, and it keeps the dou
 **Repair or remove:** *Maxon App: repair or remove* in the app menu. *Repair* works in the same bottle, so your license stays. *Remove* takes away the menu entries, the icons and this program; the bottle with the Maxon App and ZBrush stays until you delete it in Bottles.
 
 **[Download the latest release](https://github.com/Zyanar-max/wine-for-zbrush/releases/latest)**, unpack it, and double-click **Install Wine for ZBrush**.
-
-[![Video: ZBrush on Linux, the setup from scratch](https://img.youtube.com/vi/MlVXQkxZfT0/maxresdefault.jpg)](https://www.youtube.com/watch?v=MlVXQkxZfT0)
-
-**[▶ Watch the setup from scratch on YouTube (3 minutes)](https://www.youtube.com/watch?v=MlVXQkxZfT0)**
 
 > **Supported systems: X11 only, RHEL 9 family only.** This package is made for Red Hat Enterprise Linux 9 and its compatible rebuilds, with a GNOME on **X11** session (at login, click the gear and choose the X11 / Xorg session). It was tested on Rocky Linux 9. **Wayland isn't supported**, not even through XWayland, and other distros aren't targeted. In a Wayland session the setup window only warns you; you can still install, at your own risk.
 
