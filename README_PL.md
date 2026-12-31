@@ -12,7 +12,7 @@
 > - **Nie zawiera oprogramowania Maxona:** ani ZBrusha, ani Maxon App, ani licencji, ani numeru seryjnego. Oryginalny instalator Maxona pobierasz samodzielnie.
 > - **Nie omija ani nie zastępuje licencjonowania.** Logujesz się i aktywujesz licencję w oknach Maxona, tak jak w Windows. Scrackowane kopie nie są obsługiwane.
 >
-> To nieoficjalny projekt, niepowiązany z firmą Maxon i przez nią niezatwierdzony. ZBrush i Maxon są znakami towarowymi ich właściciela.
+> To nieoficjalny projekt, niepowiązany z firmą Maxon i przez nią niezatwierdzony. ZBrush i Maxon są znakami towarowymi ich właściciela. Projekt powstał na własny użytek.
 
 ## Problemy Maxon App i ich rozwiązania
 

@@ -12,7 +12,7 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 > - **It contains no Maxon software:** no ZBrush, no Maxon App, no license and no serial number. You download Maxon's own installer yourself.
 > - **It doesn't bypass or replace licensing.** You sign in and activate in Maxon's own windows, as on Windows. Cracked copies are not supported.
 >
-> This is an unofficial project, not affiliated with or endorsed by Maxon. ZBrush and Maxon are trademarks of their owner.
+> This is an unofficial project, not affiliated with or endorsed by Maxon. ZBrush and Maxon are trademarks of their owner. This project was made for personal use.
 
 ## Maxon App problems and their fixes
 

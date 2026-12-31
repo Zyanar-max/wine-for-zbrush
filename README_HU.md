@@ -12,7 +12,7 @@
 > - **Nincs benne Maxon-szoftver:** se ZBrush, se Maxon App, se licenc, se sorozatszám. A Maxon saját telepítőjét te töltöd le.
 > - **Nem kerüli meg és nem helyettesíti a licencelést.** A Maxon saját ablakaiban jelentkezel be és aktiválsz, mint Windowson. Crackelt példányt nem támogat.
 >
-> Ez egy nem hivatalos projekt, nem áll kapcsolatban a Maxonnal, és a Maxon nem hagyta jóvá. A ZBrush és a Maxon a tulajdonosuk védjegye.
+> Ez egy nem hivatalos projekt, nem áll kapcsolatban a Maxonnal, és a Maxon nem hagyta jóvá. A ZBrush és a Maxon a tulajdonosuk védjegye. Saját felhasználásra készült projekt.
 
 ## A Maxon App hibái és a javításuk
 
