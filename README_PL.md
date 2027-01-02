@@ -16,8 +16,6 @@
 >
 > To nieoficjalny projekt, niepowiązany z firmą Maxon i przez nią niezatwierdzony. ZBrush i Maxon są znakami towarowymi ich właściciela. Projekt powstał na własny użytek.
 
-![Maxon App i ZBrush 2026.2.1 obok siebie na Linuksie](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026-maxon-app.png)
-
 ![ZBrush 2026.2.1 na Linuksie](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
 
 ## Instalacja
