@@ -4,6 +4,8 @@
 
 **ZBrush** na RHEL 9 i zgodnych systemach Linux (Rocky Linux, AlmaLinux), w sesji X11, gotowy po kilku kliknięciach. Okno instalatora instaluje wszystko, czego ZBrush potrzebuje (**Bottles**, właściwą wersję Wine, Visual C++), uruchamia oryginalny instalator ZBrusha i naprawia to, co samo w Wine nie działa: nacisk pióra, rozrywanie obrazu, okna plików, ikony i inne. Terminal nie jest potrzebny.
 
+![ZBrush 2026.2.1 i Maxon App na pulpicie Rocky Linux 9.9, z rzeźbą liczącą 101 milionów punktów](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026-desktop.jpg)
+
 > [!IMPORTANT]
 > **Potrzebujesz własnej, ważnej licencji ZBrush od Maxona.** Każdy może ją uzyskać na [maxon.net](https://www.maxon.net/en/zbrush).
 >
