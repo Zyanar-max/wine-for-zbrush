@@ -14,6 +14,8 @@ Run **ZBrush** on RHEL 9 and compatible Linux systems (Rocky Linux, AlmaLinux), 
 >
 > This is an unofficial project, not affiliated with or endorsed by Maxon. ZBrush and Maxon are trademarks of their owner. This project was made for personal use.
 
+![The Maxon App and ZBrush 2026.2.1 side by side on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026-maxon-app.png)
+
 ![ZBrush 2026.2.1 on Linux](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
 
 ## Install

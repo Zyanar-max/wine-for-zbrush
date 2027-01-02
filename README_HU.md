@@ -14,6 +14,8 @@
 >
 > Ez egy nem hivatalos projekt, nem áll kapcsolatban a Maxonnal, és a Maxon nem hagyta jóvá. A ZBrush és a Maxon a tulajdonosuk védjegye. Saját felhasználásra készült projekt.
 
+![A Maxon App és a ZBrush 2026.2.1 egymás mellett Linuxon](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026-maxon-app.png)
+
 ![ZBrush 2026.2.1 Linuxon](https://raw.githubusercontent.com/Zyanar-max/wine-for-zbrush/main/docs/zbrush-2026.png)
 
 ## Telepítés
