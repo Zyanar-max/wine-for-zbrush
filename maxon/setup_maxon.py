@@ -11,7 +11,6 @@ import setup as S, menu, window
 T, Failed, I = S.T, S.Failed, M.wfz
 DXVK = 'dxvk-3.1.1'; MARK = '.maxon-setup.json'
 WEBVIEW = 'https://go.microsoft.com/fwlink/?linkid=2124701'       # Microsoft's own link to the newest 64-bit version
-SITE = 'https://www.maxon.net/en/downloads'                       # the user downloads the Maxon App there, this program never does
 TESTED, TESTED_SHA = '2027.1.1', '921f0be313a8f9bc14222fef340423a6ee1bb6c335ace90e5ea317d6757eabb7'
 QUIET = os.environ.get('WFM_UNATTENDED')                          # only for tests: nobody clicks through Maxon's installer
 
@@ -234,9 +233,9 @@ class Installer(window.Window):
         self.tell('work', title=T('Removing…', 'Eltávolítás…'), steps=[('gone', T('Menu entries, icons and this program', 'Menüpontok, ikonok és ez a program'))])
         self.step('gone', 'run'); self.log('\n'.join(menu.remove_all())); shutil.rmtree(M.PROGRAM, ignore_errors=True); self.step('gone', 'ok')
         self.tell('end', ok=True, title=T('Removed', 'Eltávolítva'), buttons=['close'], text=T(
-            f'The Maxon App and ZBrush are still in the bottle "{WANT}". To delete them too: first release the license in your Maxon account, then delete the bottle in Bottles.\n'
+            f'The Maxon App and ZBrush are still in the bottle "{WANT}". To delete them too, delete the bottle in Bottles. You don\'t have to release the license first: after a new installation you can transfer it in the Maxon App.\n'
             'To get the menu entries back, open the setup again and click Repair.',
-            f'A Maxon App és a ZBrush még ott van a(z) „{WANT}” bottle-ben. Ha azokat is törölnéd: előbb vedd le a licencet a Maxon-fiókodban, aztán töröld a bottle-t a Bottlesben.\n'
+            f'A Maxon App és a ZBrush még ott van a(z) „{WANT}” bottle-ben. Ha azokat is törölnéd, töröld a bottle-t a Bottlesben. A licencet előtte nem kell levenned: új telepítésnél a Maxon Appban átviheted (transfer).\n'
             'Ha vissza akarod kapni a menüpontokat, nyisd meg újra a telepítőt, és kattints a Javításra.'))
 
     def refuse(self):
@@ -277,7 +276,6 @@ class Installer(window.Window):
                     if self.exe: self.pick(self.exe)              # the page was drawn again, also in the new language
             elif ev == 'pick': self.pick(m['exe'])
             elif ev in S.FOLDER_EVENTS: self.folder_event(ev, m)
-            elif ev == 'site': subprocess.Popen(['xdg-open', SITE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             elif ev in ('selinux', 'maps'): self.system(ev, m)
             elif ev in ('install', 'repair', 'remove'): self.job(getattr(self, 'job_' + ev), **m)
             elif ev == 'start':

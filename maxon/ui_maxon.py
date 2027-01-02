@@ -32,10 +32,7 @@ class MaxonWindow(Window):
             'Ez az ablak minden lépést megmutat. Semmi sem indul el, amíg a Telepítésre nem kattintasz.')))
         need = Adw.PreferencesGroup(title=T('What you need', 'Ami kell hozzá'))
         site = Adw.ActionRow(title=T('1. Download the Maxon App', '1. Töltsd le a Maxon Appot'), use_markup=False, subtitle=T(
-            'The Windows version, from Maxon\'s own page. Already downloaded? Skip this.', 'A windowsos változatot, a Maxon saját oldaláról. Ha már megvan, ezt hagyd ki.'))
-        go = Gtk.Button(label=T('Open the page', 'Oldal megnyitása'), valign=Gtk.Align.CENTER)
-        go.connect('clicked', lambda *_: send(ev='site'))
-        site.add_suffix(go)
+            'From Maxon\'s own page.', 'A Maxon saját oldaláról.'))
         need.add(site)
         self.file_row = Adw.ActionRow(title=T('2. Choose the downloaded file', '2. Válaszd ki a letöltött fájlt'), use_markup=False,
                                       subtitle=T('For example Maxon_App_…_Windows.exe, wherever you saved it', 'Például Maxon_App_…_Windows.exe, bárhová is mentetted'))
